@@ -148,11 +148,11 @@ export function BlueprintSliceBox({
 
   return (
     <div
-      className="absolute top-0 inset-x-0 z-10 h-[132px] border-b border-ix-line bg-ix-bg px-4 py-2 flex items-center gap-4 select-none"
+      className="absolute top-0 inset-x-0 z-10 h-[132px] overflow-hidden border-b border-ix-line bg-ix-bg px-4 py-2 flex items-center gap-4 select-none"
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Left: Interactive Top-Down Plan View of the Reference Keycap */}
-      <div className="relative shrink-0 w-[116px] h-[116px]">
+      <div className="relative shrink-0 w-[116px] h-[116px] hidden @min-[480px]:block">
         <svg
           ref={svgRef}
           viewBox={`${-VB_HALF} ${-VB_HALF} ${VB_HALF * 2} ${VB_HALF * 2}`}
@@ -328,7 +328,7 @@ export function BlueprintSliceBox({
         </svg>
       </div>
 
-      <div className="flex-1 min-w-0 space-y-2">
+      <div className="flex-1 min-w-0 space-y-1 @min-[680px]:space-y-2">
         <div className="flex items-center justify-between gap-3 studio-compact">
           <h2 className="font-semibold truncate">
             Sections through {refProfile.name}, {ROW_NAMES[focusRow]}
@@ -345,7 +345,7 @@ export function BlueprintSliceBox({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+        <div className="grid grid-cols-1 @min-[680px]:grid-cols-2 gap-x-6 gap-y-1">
           <label className="flex items-center gap-3 min-w-0 text-sm">
             <span className="whitespace-nowrap">Side cut</span>
             <input

@@ -28,6 +28,7 @@ Data flows one way: `App.tsx` state → `RenderState` → `ViewportStage` → `K
 
 ### Constraints that are easy to break
 
+- **Nothing may run off the page.** Camera presets back away until the caps and labels fit (`computeFitDist`), so a new 3D label must be included there. Popovers must be clamped to the stage, as the contour menu is. Check from 320 px wide, and in short windows.
 - **Morphing needs matching topology.** Profile and row transitions interpolate vertices between two meshes on the GPU, and silently snap if index counts differ. Keep segment and ring counts independent of the profile.
 - **Mesh indices are `Uint16`**, so a mesh is limited to 65,536 vertices.
 - **`meshCache` is keyed by profile id, row, convex and cutaway.** Any new input to `buildKeycapMesh` must be added to the key.

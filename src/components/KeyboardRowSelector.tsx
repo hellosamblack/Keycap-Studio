@@ -128,7 +128,7 @@ export function KeyboardRowSelector({
   const rows = showSpacebar ? KEYBOARD_ROWS : KEYBOARD_ROWS.slice(0, 5);
 
   return (
-    <div className="px-4 py-3 border-b border-ix-line">
+    <div className="shrink-0 px-4 py-3 border-b border-ix-line">
       <div className="flex items-baseline justify-between gap-2 mb-1">
         <span className="ix-label">Row</span>
         <span className="text-sm truncate">{ROW_NAMES[focusRow]}</span>

@@ -224,6 +224,9 @@ export class KeycapRenderer {
   private state: RenderState;
   private cam: CameraState = { yaw: 0.68, pitch: 0.36, dist: 185, tx: 0, ty: 8.5, tz: 0 };
   private targetCam: CameraState = { yaw: 0.68, pitch: 0.36, dist: 185, tx: 0, ty: 8.5, tz: 0 };
+  /** While true, a camera preset backs away as needed to fit the stage. Cleared once the user moves the camera. */
+  private autoFit = true;
+  private fitDist = 0;
   private orthoBlend = 0;
   private viewW = 1;
   private viewH = 1;
@@ -546,6 +549,7 @@ export class KeycapRenderer {
 
   public applyCameraPreset(preset: CameraPreset, selCount: number, mode: ViewMode) {
     this.releaseHoverCamera(false);
+    this.autoFit = true;
     const isSingle = mode === 'single';
     const isOverlay = mode === 'overlay';
     const spreadDist = isSingle
@@ -572,14 +576,23 @@ export class KeycapRenderer {
     }
   }
 
-  public orbitBy(dx: number, dy: number) {
+  /** Hands the camera to the user, starting from the fitted distance */
+  private beginManualCamera() {
+    if (this.autoFit) {
+      this.targetCam.dist = Math.max(this.targetCam.dist, this.fitDist);
+      this.autoFit = false;
+    }
     this.releaseHoverCamera(true);
+  }
+
+  public orbitBy(dx: number, dy: number) {
+    this.beginManualCamera();
     this.targetCam.yaw -= dx * 0.0072;
     this.targetCam.pitch = Math.max(-0.18, Math.min(Math.PI * 0.49, this.targetCam.pitch + dy * 0.0064));
   }
 
   public panBy(dx: number, dy: number) {
-    this.releaseHoverCamera(true);
+    this.beginManualCamera();
     const s = this.cam.dist * 0.0014;
     this.targetCam.tx -= dx * s * Math.cos(this.cam.yaw);
     this.targetCam.tz += dx * s * Math.sin(this.cam.yaw);
@@ -587,8 +600,8 @@ export class KeycapRenderer {
   }
 
   public zoomBy(factor: number) {
-    this.releaseHoverCamera(true);
-    this.targetCam.dist = Math.max(36, Math.min(460, this.targetCam.dist * factor));
+    this.beginManualCamera();
+    this.targetCam.dist = Math.max(36, Math.min(Math.max(460, this.fitDist), this.targetCam.dist * factor));
   }
 
   public setMousePos(x: number, y: number) {
@@ -689,6 +702,113 @@ export class KeycapRenderer {
     const cc = M4.transformVec4(projMat, vc);
     if (Math.abs(cc[3]) < 1e-5) return null;
     return [((cc[0] / cc[3]) * 0.5 + 0.5) * this.viewW, ((-cc[1] / cc[3]) * 0.5 + 0.5) * this.viewH, cc[2] / cc[3]];
+  }
+
+  /** Name tag text; small stages show the name alone so neighbouring tags do not collide */
+  private getTagText(p: KeycapProfile): string {
+    if (this.viewW < 600 || this.viewH < 300) return p.name;
+    const single = this.state.mode === 'single';
+    if (this.state.showTopo) {
+      return single && this.state.focusRow === 5
+        ? `${p.name} · ${getSpacebarArch(p).toFixed(2)}mm arch`
+        : `${p.name} · ${p.dishDepth.toFixed(2)}mm`;
+    }
+    return single ? `${p.name} · ${getRowCenterHeight(p, this.state.focusRow).toFixed(1)}mm` : p.name;
+  }
+
+  /** Label of a height guide; `primary` is set on the reference profile's own guide */
+  private getGuideText(h: number, primary: KeycapProfile | null): string {
+    const long = this.viewW >= 900;
+    if (h === 0) return long ? '0 mm plate' : '0 mm';
+    if (primary) {
+      return long ? `${h.toFixed(1)} mm (${primary.name} ${ROW_LABELS[this.state.focusRow]})` : `${h.toFixed(1)} mm`;
+    }
+    return `${h.toFixed(1).replace(/\.0$/, '')} mm`;
+  }
+
+  /** Smallest camera distance at which the keycaps and their labels all fit on the stage from the preset angle */
+  private computeFitDist(
+    selected: KeycapProfile[],
+    boardTiltMat: Float32Array,
+    spacing: number,
+    activeRows: number[],
+    plateW: number,
+    plateD: number
+  ): number {
+    const { yaw, pitch, tx, ty, tz } = this.targetCam;
+    const { mode, activeCam, showGuides, focusRow, ortho } = this.state;
+    const dir = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+    const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const up = [dir[1] * right[2], dir[2] * right[0] - dir[0] * right[2], -dir[1] * right[0]];
+    const tanH = Math.tan((19 * Math.PI) / 180);
+    const tanW = (tanH * this.viewW) / this.viewH;
+    let need = 0;
+    const include = (x: number, y: number, z: number, padX = 8, padY = 8) => {
+      const w = M4.transformVec4(boardTiltMat, [x, y, z, 1]);
+      const rel = [w[0] - tx, w[1] - ty, w[2] - tz];
+      const dot = (a: number[]) => a[0] * rel[0] + a[1] * rel[1] + a[2] * rel[2];
+      const depth = ortho ? 0 : dot(dir);
+      const roomX = Math.max(0.2, 1 - (2 * padX) / this.viewW);
+      const roomY = Math.max(0.2, 1 - (2 * padY) / this.viewH);
+      need = Math.max(
+        need,
+        depth + Math.abs(dot(right)) / (tanW * roomX),
+        depth + Math.abs(dot(up)) / (tanH * roomY)
+      );
+    };
+
+    const isSingle = mode === 'single';
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = HUD.sans;
+    selected.forEach((p, idx) => {
+      const x = mode === 'overlay' ? 0 : (idx - (selected.length - 1) * 0.5) * spacing;
+      for (const r of isSingle ? [focusRow] : activeRows) {
+        const z = this.getRowZ(r);
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            include(x + (sx * p.baseW) / 2, 0, z + (sz * p.baseD) / 2);
+            include(x + (sx * p.topW) / 2, p.heights[r] + 2, z + (sz * p.topD) / 2);
+          }
+        }
+      }
+      if (mode !== 'overlay') {
+        const tagRow = isSingle ? focusRow : 0;
+        const tagHalf = ctx.measureText(this.getTagText(p)).width * 0.5 + 12;
+        include(x, p.heights[tagRow] + 5.5, isSingle ? 0 : this.getRowZ(0) - 2, tagHalf, 16);
+      }
+    });
+    if (!isSingle) {
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) include(sx * (plateW / 2 + 0.9), -3.5, (sz * plateD) / 2);
+      }
+    }
+    if (showGuides && (activeCam === 'side' || activeCam === 'front') && selected[0]) {
+      const primaryH = getRowCenterHeight(selected[0], focusRow);
+      ctx.font = HUD.mono;
+      const labelW = ctx.measureText(this.getGuideText(primaryH, selected[0])).width + 14;
+      const span = this.getGuideSpan(selected.length, spacing, activeRows);
+      for (const h of [0, 16]) {
+        if (activeCam === 'side') {
+          include(0, h, span.z0, labelW);
+          include(0, h, span.z1);
+        } else {
+          include(-span.x, h, isSingle ? 0 : this.getRowZ(focusRow), labelW);
+        }
+      }
+    }
+    ctx.restore();
+    return need;
+  }
+
+  /** Ends of the height guides: z0 to z1 in the side view, -x to x in the front view */
+  private getGuideSpan(count: number, spacing: number, activeRows: number[]): { x: number; z0: number; z1: number } {
+    const isSingle = this.state.mode === 'single';
+    return {
+      x: (this.state.mode === 'overlay' ? 18 : Math.max(22, (count - 1) * spacing * 0.5 + 18)) + 6,
+      z0: (isSingle ? -15 : this.getRowZ(activeRows[0]) - ROW_PITCH * 0.65) - 5,
+      z1: (isSingle ? 15 : this.getRowZ(activeRows[activeRows.length - 1]) + ROW_PITCH * 0.65) + 6,
+    };
   }
 
   private getColumnSpacing(count: number): number {
@@ -1353,7 +1473,14 @@ export class KeycapRenderer {
     const hoverTarget = this.resolveHoverTarget(this.hoverAnim.displaySpec, selected);
 
     // Smoothly blend temporary diagnostic camera focus when hovering a spec
-    let goalCam = this.targetCam;
+    if (this.autoFit) {
+      const plateDepth = ROW_PITCH * activeRows.length + 6;
+      this.fitDist = this.computeFitDist(selected, boardTiltMat, spacing, activeRows, targetPlateW, plateDepth);
+    }
+    const baseCam: CameraState = this.autoFit
+      ? { ...this.targetCam, dist: Math.max(this.targetCam.dist, this.fitDist) }
+      : this.targetCam;
+    let goalCam = baseCam;
     if (
       !this.dragging &&
       !this.hoverAnim.camSuppressed &&
@@ -1363,12 +1490,13 @@ export class KeycapRenderer {
       const hc = this.computeHoverCameraTarget(hoverTarget, selected, boardTiltMat, spacing);
       const t = easeInOutCubic(this.hoverAnim.camFocus);
       goalCam = {
-        yaw: this.targetCam.yaw + shortestAngleDelta(this.targetCam.yaw, hc.yaw) * t,
-        pitch: this.targetCam.pitch + (hc.pitch - this.targetCam.pitch) * t,
-        dist: this.targetCam.dist + (hc.dist - this.targetCam.dist) * t,
-        tx: this.targetCam.tx + (hc.tx - this.targetCam.tx) * t,
-        ty: this.targetCam.ty + (hc.ty - this.targetCam.ty) * t,
-        tz: this.targetCam.tz + (hc.tz - this.targetCam.tz) * t,
+        yaw: baseCam.yaw + shortestAngleDelta(baseCam.yaw, hc.yaw) * t,
+        pitch: baseCam.pitch + (hc.pitch - baseCam.pitch) * t,
+        // Portrait stages are narrower than tall, so close-ups back away to keep the cap's width in view
+        dist: baseCam.dist + (hc.dist * Math.max(1, this.viewH / this.viewW) - baseCam.dist) * t,
+        tx: baseCam.tx + (hc.tx - baseCam.tx) * t,
+        ty: baseCam.ty + (hc.ty - baseCam.ty) * t,
+        tz: baseCam.tz + (hc.tz - baseCam.tz) * t,
       };
     }
 
@@ -1770,17 +1898,12 @@ export class KeycapRenderer {
         baseHeights.push(primaryFocusH);
       }
       baseHeights.sort((a, b) => a - b);
+      // The reference guide is labelled first, then any other label with room beside those already placed
+      if (primary) baseHeights.sort((a, b) => Number(b === primaryFocusH) - Number(a === primaryFocusH));
+      const labelYs: number[] = [];
 
       const isSide = this.state.activeCam === 'side';
-      const firstZ = this.state.mode === 'single' ? -15 : this.getRowZ(activeRows[0]) - ROW_PITCH * 0.65;
-      const lastZ =
-        this.state.mode === 'single'
-          ? 15
-          : this.getRowZ(activeRows[activeRows.length - 1]) + ROW_PITCH * 0.65;
-      const totalSpanX =
-        this.state.mode === 'overlay'
-          ? 18
-          : Math.max(22, ((selected.length - 1) * spacing) * 0.5 + 18);
+      const span = this.getGuideSpan(selected.length, spacing, activeRows);
       const frontRefZ = this.state.mode === 'single' ? 0 : this.getRowZ(this.state.focusRow);
 
       ctx.save();
@@ -1790,11 +1913,11 @@ export class KeycapRenderer {
       const maxGuideH = Math.max(16, ...baseHeights) + 1.5;
       const axisBotW = M4.transformVec4(
         boardTiltMat,
-        isSide ? [0, 0, firstZ - 5, 1] : [-totalSpanX - 6, 0, frontRefZ, 1]
+        isSide ? [0, 0, span.z0, 1] : [-span.x, 0, frontRefZ, 1]
       );
       const axisTopW = M4.transformVec4(
         boardTiltMat,
-        isSide ? [0, maxGuideH, firstZ - 5, 1] : [-totalSpanX - 6, maxGuideH, frontRefZ, 1]
+        isSide ? [0, maxGuideH, span.z0, 1] : [-span.x, maxGuideH, frontRefZ, 1]
       );
       const axisBotP = this.project([axisBotW[0], axisBotW[1], axisBotW[2]], viewMat, projMat);
       const axisTopP = this.project([axisTopW[0], axisTopW[1], axisTopW[2]], viewMat, projMat);
@@ -1811,11 +1934,11 @@ export class KeycapRenderer {
       for (const h of baseHeights) {
         const w0 = M4.transformVec4(
           boardTiltMat,
-          isSide ? [0, h, firstZ - 5, 1] : [-totalSpanX - 6, h, frontRefZ, 1]
+          isSide ? [0, h, span.z0, 1] : [-span.x, h, frontRefZ, 1]
         );
         const w1 = M4.transformVec4(
           boardTiltMat,
-          isSide ? [0, h, lastZ + 6, 1] : [totalSpanX + 6, h, frontRefZ, 1]
+          isSide ? [0, h, span.z1, 1] : [span.x, h, frontRefZ, 1]
         );
         const p0 = this.project([w0[0], w0[1], w0[2]], viewMat, projMat);
         const p1 = this.project([w1[0], w1[1], w1[2]], viewMat, projMat);
@@ -1840,19 +1963,32 @@ export class KeycapRenderer {
         const dy = p1[1] - p0[1];
         const angle = Math.atan2(dy, dx);
         const leftPt = p0[0] <= p1[0] ? p0 : p1;
-        const label =
-          h === 0
-            ? '0 mm plate'
-            : isPrimaryRef
-            ? `${h.toFixed(1)} mm (${primary.name} ${ROW_LABELS[this.state.focusRow]})`
-            : `${h.toFixed(1).replace(/\.0$/, '')} mm`;
+        const rightPt = leftPt === p0 ? p1 : p0;
+        const label = this.getGuideText(h, isPrimaryRef ? primary : null);
+
+        // When the user zooms or pans, slide the label along its line to keep it on the stage
+        const labelW = ctx.measureText(label).width;
+        const labelX = Math.max(leftPt[0], labelW + 10);
+        const slope = (rightPt[1] - leftPt[1]) / Math.max(1, rightPt[0] - leftPt[0]);
+        const labelY = leftPt[1] + (labelX - leftPt[0]) * slope;
+        const labelStartY = labelY - labelW * slope;
+        if (labelX > Math.min(rightPt[0], this.viewW)) continue;
+        if (Math.min(labelY, labelStartY) < 12 || Math.max(labelY, labelStartY) > this.viewH - 12) continue;
+        if (labelYs.some((y) => Math.abs(y - labelY) < 14)) continue;
+        labelYs.push(labelY);
 
         ctx.save();
-        ctx.translate(leftPt[0], leftPt[1]);
+        ctx.translate(labelX, labelY);
         ctx.rotate(p0[0] <= p1[0] ? angle : angle + Math.PI);
         ctx.fillStyle = isPrimaryRef ? primary.hex : HUD.muted;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
+        if (labelX > leftPt[0]) {
+          const textFill = ctx.fillStyle;
+          ctx.fillStyle = HUD.surface;
+          ctx.fillRect(-labelW - 9, -10, labelW + 6, 20);
+          ctx.fillStyle = textFill;
+        }
         ctx.fillText(label, -6, 0);
         ctx.restore();
       }
@@ -1958,18 +2094,14 @@ export class KeycapRenderer {
         const pt = this.project(labelWorld, viewMat, projMat);
         if (!pt) return;
 
-        const text = this.state.showTopo
-          ? rowForTag === 5
-            ? `${p.name} · ${getSpacebarArch(p).toFixed(2)}mm arch`
-            : `${p.name} · ${p.dishDepth.toFixed(2)}mm`
-          : this.state.mode === 'single'
-          ? `${p.name} · ${getRowCenterHeight(p, this.state.focusRow).toFixed(1)}mm`
-          : p.name;
+        const text = this.getTagText(p);
 
         ctx.font = HUD.sans;
         const tw = ctx.measureText(text).width;
-        const px = pt[0] - tw * 0.5 - 8;
-        const py = pt[1] - 11;
+        // Keep the whole tag on the stage while its keycap is in view
+        if (pt[0] < 0 || pt[0] > this.viewW || pt[1] < 0 || pt[1] > this.viewH) return;
+        const px = Math.max(4, Math.min(this.viewW - tw - 20, pt[0] - tw * 0.5 - 8));
+        const py = Math.max(4, Math.min(this.viewH - 28, pt[1] - 11));
 
         const borderCol =
           isMorphing && anim.morphFrom
@@ -1988,16 +2120,18 @@ export class KeycapRenderer {
         ctx.fillStyle = HUD.ink;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, pt[0], py + 12.5);
+        ctx.fillText(text, px + tw * 0.5 + 8, py + 12.5);
       });
       ctx.restore();
     } else if (this.state.mode === 'overlay' && selected.length > 0) {
       // Compact color legend at top-right for Overlay mode so users can read each translucent profile
       const lx = this.viewW - 16;
-      const ly = 16;
       ctx.save();
       ctx.font = HUD.sans;
-      let yCur = ly;
+      // Below the depth scale when there is no room beside it
+      const legendW = Math.max(...selected.map((p) => ctx.measureText(`${p.name} (Ref)`).width)) + 24;
+      const besideScale = !this.state.showTopo || this.viewW >= 16 + 236 + 12 + legendW + 16;
+      let yCur = besideScale ? 16 : this.state.showSpacebar ? 140 : 84;
       selected.forEach((p, idx) => {
         const label = idx === 0 ? `${p.name} (Ref)` : p.name;
         const tw = ctx.measureText(label).width + 24;
@@ -2140,6 +2274,7 @@ export class KeycapRenderer {
           const w = M4.transformVec4(boardTiltMat, [sideX, ly, lz, 1]);
           const pt = this.project([w[0], w[1], w[2]], viewMat, projMat);
           if (!pt) continue;
+          if (pt[0] < 10 || pt[0] > this.viewW - 10 || pt[1] < 10 || pt[1] > this.viewH - 10) continue;
           const isFocusRowMarker = hoverTarget ? r === hoverTarget.row : r === this.state.focusRow;
           const markerAlpha = hoverTarget && !hoverTarget.keepColumnRows && !isFocusRowMarker
             ? 1 - 0.72 * hoverPresence
@@ -3219,7 +3354,8 @@ export class KeycapRenderer {
       ctx.font = HUD.mono;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(label, (xL + xR) * 0.5, y - 4);
+      // Dropped when the arrow is too short for it
+      if (ctx.measureText(label).width <= xR - xL + 8) ctx.fillText(label, (xL + xR) * 0.5, y - 4);
       ctx.restore();
     };
 
@@ -3261,7 +3397,7 @@ export class KeycapRenderer {
         ctx.moveTo(sx, panel.y0 + 32);
         ctx.lineTo(sx, panel.y0 + panel.h - 22);
         ctx.stroke();
-        if (x % labelStep === 0 && Math.abs(x) <= 25 && this.state.splitOverlay) {
+        if (x % labelStep === 0 && Math.abs(x) <= 25 && this.state.splitOverlay && Math.abs(sx - originX) < panel.w * 0.5 - 14) {
           ctx.fillStyle = HUD.muted;
           ctx.textAlign = 'center';
           ctx.fillText(`${x}`, sx, originY + 17);
@@ -3403,13 +3539,11 @@ export class KeycapRenderer {
           ctx.fillText(p.name, lx, ly - 12);
           ctx.fillStyle = HUD.muted;
           ctx.font = HUD.mono;
-          ctx.fillText(
-            isDefaultSlice
-              ? `${getRowCenterHeight(p, r).toFixed(1)}mm · ${isConvex ? `${getSpacebarArch(p).toFixed(2)}a` : `${p.dishDepth.toFixed(2)}d`}`
-              : `${slicePeakH.toFixed(1)}mm cut`,
-            lx,
-            ly + 5
-          );
+          const sizes = isDefaultSlice
+            ? `${getRowCenterHeight(p, r).toFixed(1)}mm · ${isConvex ? `${getSpacebarArch(p).toFixed(2)}a` : `${p.dishDepth.toFixed(2)}d`}`
+            : `${slicePeakH.toFixed(1)}mm cut`;
+          // Dropped when the columns are too close together for it
+          if (ctx.measureText(sizes).width + 8 < slotW * pxPerMM) ctx.fillText(sizes, lx, ly + 5);
         } else if (idx === 0) {
           // Softly dim static reference auto-dimensions while a hovered spec leader is active
           ctx.globalAlpha = Math.max(0.12, 1 - hoverPresence * 0.88);

@@ -439,11 +439,11 @@ export function ProfileSidebar({
   return (
     <aside
       style={{ width: `${effectiveWidth}px` }}
-      className={`relative max-w-[92vw] h-full bg-ix-bg border-r border-ix-line flex flex-col overflow-hidden select-none ${
+      className={`relative max-w-[92vw] h-full bg-ix-bg border-r border-ix-line flex flex-col overflow-x-hidden overflow-y-auto studio-scroll select-none ${
         isResizing ? '' : 'transition-[width] duration-200 ease-out'
       }`}
     >
-      <div className="studio-compact px-4 py-3 border-b border-ix-line">
+      <div className="studio-compact shrink-0 px-4 py-3 border-b border-ix-line">
         <div className="flex items-baseline justify-between gap-2">
           <span className="ix-label">Presets</span>
           {customWidth !== null && (
@@ -483,7 +483,7 @@ export function ProfileSidebar({
       />
 
       {/* Transposed Spec Table (Profiles as Real-Time Draggable Columns, Grouped Specs as Rows) */}
-      <div className="relative flex-1 min-h-0 flex flex-col" ref={pickerRef}>
+      <div className="relative flex-1 min-h-[280px] flex flex-col" ref={pickerRef}>
         {rowPickerOpen && (
           <div className="absolute top-[58px] left-3 right-3 z-40 p-4 ix-float max-h-[calc(100%-58px)] overflow-y-auto studio-scroll space-y-3">
             <div className="flex items-center justify-between pb-1.5 border-b border-ix-line">
@@ -877,7 +877,7 @@ export function ProfileSidebar({
       </div>
 
       {/* Collapsible Profile Notes & Market Footer */}
-      <div className="border-t border-ix-line bg-ix-bg">
+      <div className="shrink-0 border-t border-ix-line bg-ix-bg">
         <button
           type="button"
           onClick={() => setNotesOpen((v) => !v)}

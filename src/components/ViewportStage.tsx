@@ -37,6 +37,9 @@ const VIEW_MODES: { id: ViewMode; label: string; shortLabel: string; shortcut: s
   { id: 'split', label: '2D section', shortLabel: '2D', shortcut: '4' },
 ];
 
+/** Widest the contour menu gets, in px */
+const TOPO_MENU_W = 260;
+
 const CAM_PRESETS: { id: Exclude<CameraPreset, 'custom'>; label: string }[] = [
   { id: 'hero', label: '3/4' },
   { id: 'side', label: 'Side' },
@@ -94,6 +97,8 @@ export function ViewportStage({
   const topoWrapRef = useRef<HTMLDivElement>(null);
   const [webglError, setWebglError] = useState(false);
   const [topoTooltipOpen, setTopoTooltipOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const [topoMenuBox, setTopoMenuBox] = useState({ left: 0, width: TOPO_MENU_W });
 
   const dragRef = useRef<{
     active: boolean;
@@ -115,6 +120,24 @@ export function ViewportStage({
   useEffect(() => {
     if (renderState.mode === 'split') setTopoTooltipOpen(false);
   }, [renderState.mode]);
+
+  // Slide the contour menu sideways as needed to keep it inside the stage
+  useLayoutEffect(() => {
+    if (!topoTooltipOpen) return;
+    const place = () => {
+      const stage = mainRef.current?.getBoundingClientRect();
+      const wrap = topoWrapRef.current?.getBoundingClientRect();
+      if (!stage || !wrap) return;
+      const margin = 12;
+      const width = Math.min(TOPO_MENU_W, stage.width - margin * 2);
+      const x = Math.max(stage.left + margin, Math.min(wrap.left, stage.right - margin - width));
+      setTopoMenuBox({ left: x - wrap.left, width });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (mainRef.current) observer.observe(mainRef.current);
+    return () => observer.disconnect();
+  }, [topoTooltipOpen]);
 
   useEffect(() => {
     if (!topoTooltipOpen) return;
@@ -301,8 +324,13 @@ export function ViewportStage({
       : `${renderState.tiltDeg.toFixed(1)}°`;
 
   return (
-    <main className="flex-1 min-w-0 h-full flex flex-col">
-      <div ref={containerRef} className="relative flex-1 min-h-0 overflow-hidden">
+    <main ref={mainRef} className="@container flex-1 min-w-0 h-full flex flex-col">
+      {/* On short windows the stage keeps a usable height and scrolls above the controls */}
+      <div className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto studio-scroll">
+      <div
+        ref={containerRef}
+        className={`relative h-full overflow-hidden ${isSplit ? 'min-h-[620px] @min-[680px]:min-h-[400px]' : 'min-h-[180px]'}`}
+      >
       <canvas
         ref={glCanvasRef}
         onPointerDown={handlePointerDown}
@@ -312,8 +340,8 @@ export function ViewportStage({
         onPointerLeave={() => rendererRef.current?.setMousePos(-1, -1)}
         onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
-        className={`absolute inset-0 w-full h-full block touch-none ${
-          isSplit ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+        className={`absolute inset-0 w-full h-full block ${
+          isSplit ? 'touch-pan-y cursor-crosshair' : 'touch-none cursor-grab active:cursor-grabbing'
         }`}
       />
       <canvas
@@ -334,6 +362,7 @@ export function ViewportStage({
         />
       )}
 
+      </div>
       </div>
 
       {/* View controls. Slots 2 and 3 swap between 3D and 2D options so the row does not shift. */}
@@ -374,8 +403,8 @@ export function ViewportStage({
             />
             <div ref={topoWrapRef} className="relative shrink-0" onMouseLeave={() => setTopoTooltipOpen(false)}>
               {topoTooltipOpen && (
-                <div className="absolute bottom-[34px] left-0 pb-2 z-30">
-                  <div className="ix-float w-[260px] p-4 space-y-3">
+                <div className="absolute bottom-[34px] pb-2 z-30" style={topoMenuBox}>
+                  <div className="ix-float p-4 space-y-3">
                     <label className="flex items-center gap-3 cursor-pointer">
                       <input type="checkbox" checked={renderState.showTopoLines} onChange={onToggleTopoLines} />
                       Contours every 0.2 mm
