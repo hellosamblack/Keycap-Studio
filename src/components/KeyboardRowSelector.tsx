@@ -128,19 +128,13 @@ export function KeyboardRowSelector({
   const rows = showSpacebar ? KEYBOARD_ROWS : KEYBOARD_ROWS.slice(0, 5);
 
   return (
-    <div className="px-3.5 py-2 border-b border-white/[0.08] bg-[#0c0f16] space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-medium text-[#758098]">Spec Row</span>
-        <span className="text-[10px] font-mono tabular-nums text-[#8bbef8] truncate">
-          {ROW_NAMES[focusRow]}
-        </span>
+    <div className="px-4 py-3 border-b border-ix-line">
+      <div className="flex items-baseline justify-between gap-2 mb-1">
+        <span className="ix-label">Row</span>
+        <span className="text-sm truncate">{ROW_NAMES[focusRow]}</span>
       </div>
 
-      <div
-        className="p-1.5 rounded-lg bg-[#080a0f] border border-white/[0.08] space-y-[3px]"
-        role="radiogroup"
-        aria-label="Select keyboard row to inspect specs"
-      >
+      <div role="radiogroup" aria-label="Keyboard row to measure">
         {rows.map(({ rowIdx, keys }) => {
           const active = focusRow === rowIdx;
           return (
@@ -149,42 +143,33 @@ export function KeyboardRowSelector({
               type="button"
               role="radio"
               aria-checked={active}
+              aria-label={ROW_NAMES[rowIdx]}
               onClick={() => onFocusRowChange(rowIdx)}
-              title={`Inspect ${ROW_NAMES[rowIdx]}`}
-              className={`group w-full flex items-center gap-1 rounded-[5px] px-1 py-[2px] transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#5da9ff]/16 ring-1 ring-[#5da9ff]/50'
-                  : 'hover:bg-white/[0.05]'
-              }`}
+              title={ROW_NAMES[rowIdx]}
+              className="group w-full h-5 flex items-center gap-1 cursor-pointer"
             >
               <span
-                className={`w-6 text-left text-[9px] font-mono font-semibold shrink-0 transition-colors ${
-                  active ? 'text-[#8ac4ff]' : 'text-[#66718a] group-hover:text-[#b4bfd6]'
+                className={`w-8 text-left text-sm font-mono shrink-0 ${
+                  active ? 'text-ix-accent-text' : 'text-ix-ink-muted group-hover:text-ix-ink'
                 }`}
               >
                 {ROW_LABELS[rowIdx]}
               </span>
-
-              <div className="flex-1 flex items-center gap-[2px]">
-                {keys.map((k, kIdx) => {
-                  if (!k.label) {
-                    return <span key={kIdx} style={{ flex: k.units }} />;
-                  }
-                  return (
-                    <span
-                      key={kIdx}
-                      style={{ flex: k.units }}
-                      className={`h-[13px] rounded-[2.5px] flex items-center justify-center text-[7px] font-mono leading-none overflow-hidden transition-colors border ${
-                        active
-                          ? 'bg-[#2a4973] border-[#6cb5ff]/55 text-[#eef6ff] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
-                          : 'bg-[#171c28] border-white/[0.08] text-[#78839c] group-hover:bg-[#1e2536] group-hover:text-[#b6c0d6]'
-                      }`}
-                    >
-                      {k.label}
-                    </span>
-                  );
-                })}
-              </div>
+              <span className="flex-1 flex items-center gap-[2px]" aria-hidden="true">
+                {keys.map((k, kIdx) => (
+                  <span
+                    key={kIdx}
+                    style={{ flex: k.units }}
+                    className={`h-4 rounded-[2px] ${
+                      !k.label
+                        ? ''
+                        : active
+                        ? 'bg-ix-accent'
+                        : 'bg-ix-surface-2 group-hover:bg-ix-line-strong'
+                    }`}
+                  />
+                ))}
+              </span>
             </button>
           );
         })}

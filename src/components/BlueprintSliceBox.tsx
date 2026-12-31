@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { getRowCenterHeight, getSpacebarArch, KeycapProfile, ROW_NAMES } from '../data/profiles';
-import { ApproxBadge } from './ApproxBadge';
+import { KeycapProfile, ROW_NAMES } from '../data/profiles';
 
 interface BlueprintSliceBoxProps {
   selectedProfiles: KeycapProfile[];
@@ -149,11 +148,11 @@ export function BlueprintSliceBox({
 
   return (
     <div
-      className="absolute top-3 left-[18px] right-[18px] z-10 h-[118px] rounded-xl bg-[#0d1018]/92 backdrop-blur-md border border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.42)] px-3.5 py-2.5 flex items-center gap-4 select-none"
+      className="absolute top-0 inset-x-0 z-10 h-[132px] border-b border-ix-line bg-ix-bg px-4 py-2 flex items-center gap-4 select-none"
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Left: Interactive Top-Down Plan View of the Reference Keycap */}
-      <div className="relative shrink-0 w-[98px] h-[98px] rounded-lg bg-[#080a0f] border border-white/[0.08] overflow-hidden">
+      <div className="relative shrink-0 w-[116px] h-[116px]">
         <svg
           ref={svgRef}
           viewBox={`${-VB_HALF} ${-VB_HALF} ${VB_HALF * 2} ${VB_HALF * 2}`}
@@ -207,7 +206,7 @@ export function BlueprintSliceBox({
                 y1={-VB_HALF}
                 x2={g}
                 y2={VB_HALF}
-                stroke={g === 0 ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.04)'}
+                stroke={g === 0 ? 'var(--ix-line-strong)' : 'var(--ix-line)'}
                 strokeWidth={0.14}
               />
               <line
@@ -215,7 +214,7 @@ export function BlueprintSliceBox({
                 y1={g}
                 x2={VB_HALF}
                 y2={g}
-                stroke={g === 0 ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.04)'}
+                stroke={g === 0 ? 'var(--ix-line-strong)' : 'var(--ix-line)'}
                 strokeWidth={0.14}
               />
             </g>
@@ -258,18 +257,18 @@ export function BlueprintSliceBox({
 
           {/* Subtle default-center marker (+) when either slice is moved away from default */}
           {isMoved && (
-            <g stroke="rgba(255,255,255,0.34)" strokeWidth={0.22}>
+            <g stroke="var(--ix-line-strong)" strokeWidth={0.22}>
               <line x1={-0.9} y1={zOff} x2={0.9} y2={zOff} />
               <line x1={0} y1={zOff - 0.9} x2={0} y2={zOff + 0.9} />
             </g>
           )}
 
           {/* Orientation edge markers (Back -Z / Front +Z / Left -X / Right +X) */}
-          <g fill="rgba(168,180,204,0.52)" fontSize={1.75} fontFamily="JetBrains Mono, ui-monospace, monospace" fontWeight={600}>
-            <text x={0} y={-9.85} textAnchor="middle">B</text>
-            <text x={0} y={10.95} textAnchor="middle">F</text>
-            <text x={-10.35} y={0.55} textAnchor="middle">L</text>
-            <text x={10.35} y={0.55} textAnchor="middle">R</text>
+          <g fill="var(--ix-ink-muted)" fontSize={2.8} fontFamily="var(--ix-font-mono)" >
+            <text x={2.2} y={-9} textAnchor="middle">B</text>
+            <text x={2.2} y={11} textAnchor="middle">F</text>
+            <text x={-10.3} y={-1.6} textAnchor="middle">L</text>
+            <text x={10.3} y={-1.6} textAnchor="middle">R</text>
           </g>
 
           {/* Draggable Side Cut Plane (Sagittal · vertical line at x = sliceX) */}
@@ -279,18 +278,18 @@ export function BlueprintSliceBox({
               y1={-10.5}
               x2={clampedSliceX}
               y2={10.5}
-              stroke="#5da9ff"
+              stroke="var(--ix-accent)"
               strokeWidth={activeAxis === 'x' || hoverAxis === 'x' ? 0.52 : 0.36}
               strokeDasharray="1.15 0.75"
             />
             {/* Top & bottom section-cut end tabs */}
             <polygon
               points={`${clampedSliceX},-10.7 ${clampedSliceX - 0.85},-9.5 ${clampedSliceX + 0.85},-9.5`}
-              fill="#5da9ff"
+              fill="var(--ix-accent)"
             />
             <polygon
               points={`${clampedSliceX},10.7 ${clampedSliceX - 0.85},9.5 ${clampedSliceX + 0.85},9.5`}
-              fill="#5da9ff"
+              fill="var(--ix-accent)"
             />
           </g>
 
@@ -301,18 +300,18 @@ export function BlueprintSliceBox({
               y1={sliceZWorld}
               x2={10.5}
               y2={sliceZWorld}
-              stroke="#34d399"
+              stroke="var(--ix-accent)"
               strokeWidth={activeAxis === 'z' || hoverAxis === 'z' ? 0.52 : 0.36}
               strokeDasharray="1.15 0.75"
             />
             {/* Left & right section-cut end tabs */}
             <polygon
               points={`-10.7,${sliceZWorld} -9.5,${sliceZWorld - 0.85} -9.5,${sliceZWorld + 0.85}`}
-              fill="#34d399"
+              fill="var(--ix-accent)"
             />
             <polygon
               points={`10.7,${sliceZWorld} 9.5,${sliceZWorld - 0.85} 9.5,${sliceZWorld + 0.85}`}
-              fill="#34d399"
+              fill="var(--ix-accent)"
             />
           </g>
 
@@ -321,59 +320,34 @@ export function BlueprintSliceBox({
             cx={clampedSliceX}
             cy={sliceZWorld}
             r={activeAxis === 'both' || hoverAxis === 'both' ? 1.25 : 0.95}
-            fill="#0d1018"
-            stroke="#ffffff"
+            fill="var(--ix-bg)"
+            stroke="var(--ix-ink)"
             strokeWidth={0.34}
           />
-          <circle cx={clampedSliceX} cy={sliceZWorld} r={0.38} fill="#ffffff" />
+          <circle cx={clampedSliceX} cy={sliceZWorld} r={0.38} fill="var(--ix-ink)" />
         </svg>
       </div>
 
-      {/* Right: Slice Coordinates, Precision Sliders & Active Profile Key */}
-      <div className="flex-1 min-w-0 h-full flex flex-col justify-between py-0.5">
-        {/* Header line */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0 text-[12px]">
-            <span className="font-semibold text-[#eef2fa] whitespace-nowrap">Section Planes</span>
-            <span className="text-[#4e586e]" aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5 text-[#c8d2e6] truncate">
-              <span
-                className="w-2 h-2 rounded-[2px] shrink-0"
-                style={{ backgroundColor: refProfile.hex }}
-              />
-              <span className="font-medium text-white">{refProfile.name}</span>
-              <span className="text-[#7d88a2]">Ref</span>
-            </span>
-            <span className="hidden sm:inline text-[#4e586e]" aria-hidden="true">·</span>
-            <span className="hidden sm:inline text-[#8d98b0] font-mono text-[11px] truncate">
-              {ROW_NAMES[focusRow]}
-            </span>
-          </div>
-
+      <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex items-center justify-between gap-3 studio-compact">
+          <h2 className="font-semibold truncate">
+            Sections through {refProfile.name}, {ROW_NAMES[focusRow]}
+          </h2>
           <button
             type="button"
             onClick={onResetSlices}
             disabled={!isMoved}
-            title="Reset both slice planes to default center (or double-click the top view)"
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
-              isMoved
-                ? 'bg-[#1a2234] text-[#dce6fa] hover:bg-[#24304a] hover:text-white border border-white/[0.10] cursor-pointer'
-                : 'text-[#545f76] border border-transparent cursor-default'
-            }`}
+            title="Move both cuts back to the center (or double-click the plan)"
+            className="ix-btn"
           >
-            <RotateCcw className="w-3 h-3" />
-            <span>{isMoved ? 'Center' : 'Centered'}</span>
+            <RotateCcw />
+            Center
           </button>
         </div>
 
-        {/* Synchronized X (Side) & Z (Front) fine sliders */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5">
-          {/* Side Cut (X) */}
-          <label className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#c2cde2] whitespace-nowrap shrink-0">
-              <span className="w-0.5 h-3 rounded-full bg-[#5da9ff]" aria-hidden="true" />
-              <span>Side Cut (X)</span>
-            </span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+          <label className="flex items-center gap-3 min-w-0 text-sm">
+            <span className="whitespace-nowrap">Side cut</span>
             <input
               type="range"
               min={minX}
@@ -381,20 +355,13 @@ export function BlueprintSliceBox({
               step={0.1}
               value={clampedSliceX}
               onChange={(e) => onSliceXChange(clampRound(parseFloat(e.target.value), minX, maxX))}
-              aria-label="Side cross-section X slice position in millimeters"
-              className="flex-1 min-w-[60px] h-1.5 accent-[#5da9ff] cursor-pointer"
+              aria-label="Side cut position, X in millimeters"
+              className="flex-1 min-w-[60px]"
             />
-            <span className="w-[54px] text-right font-mono tabular-nums text-[11px] text-[#8ec2ff] shrink-0">
-              {formatOffsetMM(clampedSliceX)}
-            </span>
+            <span className="w-[72px] text-right ix-num">{formatOffsetMM(clampedSliceX)}</span>
           </label>
-
-          {/* Front Cut (Z) */}
-          <label className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#c2cde2] whitespace-nowrap shrink-0">
-              <span className="w-3 h-0.5 rounded-full bg-[#34d399]" aria-hidden="true" />
-              <span>Front Cut (Z)</span>
-            </span>
+          <label className="flex items-center gap-3 min-w-0 text-sm">
+            <span className="whitespace-nowrap">Front cut</span>
             <input
               type="range"
               min={minZ}
@@ -402,25 +369,19 @@ export function BlueprintSliceBox({
               step={0.1}
               value={clampedSliceZ}
               onChange={(e) => onSliceZChange(clampRound(parseFloat(e.target.value), minZ, maxZ))}
-              aria-label="Front cross-section Z slice position in millimeters"
-              className="flex-1 min-w-[60px] h-1.5 accent-[#34d399] cursor-pointer"
+              aria-label="Front cut position, Z in millimeters"
+              className="flex-1 min-w-[60px]"
             />
-            <span className="w-[54px] text-right font-mono tabular-nums text-[11px] text-[#6ee7b7] shrink-0">
-              {formatOffsetMM(clampedSliceZ)}
-            </span>
+            <span className="w-[72px] text-right ix-num">{formatOffsetMM(clampedSliceZ)}</span>
           </label>
         </div>
 
-        {/* Clean unboxed profile summary row */}
-        <div className="flex items-center gap-x-3 gap-y-0.5 overflow-x-auto no-scrollbar text-[10.5px] font-mono tabular-nums">
-          {selectedProfiles.map((p, idx) => (
-            <span key={p.id} className="inline-flex items-center gap-1.5 text-[#dce2f0] whitespace-nowrap shrink-0">
-              {idx > 0 && <span className="text-[#3e475c] mr-1" aria-hidden="true">·</span>}
-              <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: p.hex }} />
-              <span>{p.name}{(p.approximate || (focusRow === 5 && p.spacebarArch == null)) && <ApproxBadge />}</span>
-              <span className="text-[#7e89a2]">
-                {getRowCenterHeight(p, focusRow).toFixed(1)}H / {isConvex ? `${getSpacebarArch(p).toFixed(2)} arch` : `${p.dishDepth.toFixed(2)}D`}
-              </span>
+        {/* Colour key for the overlaid sections */}
+        <div className="flex items-center gap-x-5 overflow-x-auto text-sm">
+          {selectedProfiles.map((p) => (
+            <span key={p.id} className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
+              <span className="w-2.5 h-2.5 rounded-[2px]" style={{ backgroundColor: p.hex }} />
+              {p.name}
             </span>
           ))}
         </div>

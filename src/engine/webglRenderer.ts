@@ -141,6 +141,16 @@ function sameHoveredSpec(a: HoveredSpec | null, b: HoveredSpec | null): boolean 
   return a.specId === b.specId && a.profileId === b.profileId;
 }
 
+/** Instrument dark-theme token values. Canvas 2D cannot read CSS variables, so keep these in step with the design system. */
+const HUD = {
+  sans: '600 14px "Mona Sans", system-ui, sans-serif',
+  mono: '400 14px "IBM Plex Mono", ui-monospace, monospace',
+  surface: '#1D2023',
+  ink: '#E4E7E9',
+  muted: '#9AA3A9',
+  accent: '#8FBFCF',
+};
+
 function lerpHex(hexA: string, hexB: string, t: number, alpha = 1): string {
   const c = Math.max(0, Math.min(1, t));
   const a = parseInt(hexA.slice(1), 16);
@@ -1439,7 +1449,7 @@ export class KeycapRenderer {
 
     if (this.state.mode !== 'single') {
       const plateModel = M4.mul(boardTiltMat, M4.mul(M4.translate(0, -1.75, 0), M4.scale(plateW, 3.5, plateD)));
-      this.drawSurfMesh(this.plateUnit, plateModel, viewMat, projMat, [0.15, 0.17, 0.22], 1.0, 42, 0.32, eye, 0, false);
+      this.drawSurfMesh(this.plateUnit, plateModel, viewMat, projMat, [0.17, 0.18, 0.19], 1.0, 42, 0.32, eye, 0, false);
 
       // Symmetrical stepped side trim rails strictly outside plateW (zero coplanar faces -> zero Z-fighting)
       const railW = 0.85;
@@ -1453,11 +1463,11 @@ export class KeycapRenderer {
         boardTiltMat,
         M4.mul(M4.translate(plateW * 0.5 + railW * 0.5 + 0.02, railY, 0), M4.scale(railW, railH, plateD))
       );
-      this.drawSurfMesh(this.plateUnit, stripL, viewMat, projMat, [0.22, 0.25, 0.32], 1.0, 30, 0.24, eye, 0, false);
-      this.drawSurfMesh(this.plateUnit, stripR, viewMat, projMat, [0.22, 0.25, 0.32], 1.0, 30, 0.24, eye, 0, false);
+      this.drawSurfMesh(this.plateUnit, stripL, viewMat, projMat, [0.26, 0.28, 0.295], 1.0, 30, 0.24, eye, 0, false);
+      this.drawSurfMesh(this.plateUnit, stripR, viewMat, projMat, [0.26, 0.28, 0.295], 1.0, 30, 0.24, eye, 0, false);
     } else {
       const plateModel = M4.mul(M4.translate(0, -1.4, 0), M4.scale(plateW, 2.8, 30));
-      this.drawSurfMesh(this.plateUnit, plateModel, viewMat, projMat, [0.15, 0.17, 0.22], 1.0, 40, 0.3, eye, 0, false);
+      this.drawSurfMesh(this.plateUnit, plateModel, viewMat, projMat, [0.17, 0.18, 0.19], 1.0, 40, 0.3, eye, 0, false);
     }
 
     const drawSingleCap = (
@@ -1774,7 +1784,7 @@ export class KeycapRenderer {
       const frontRefZ = this.state.mode === 'single' ? 0 : this.getRowZ(this.state.focusRow);
 
       ctx.save();
-      ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = HUD.mono;
 
       // Draw perpendicular keyboard-normal ruler axis at the rear/left edge
       const maxGuideH = Math.max(16, ...baseHeights) + 1.5;
@@ -1840,7 +1850,7 @@ export class KeycapRenderer {
         ctx.save();
         ctx.translate(leftPt[0], leftPt[1]);
         ctx.rotate(p0[0] <= p1[0] ? angle : angle + Math.PI);
-        ctx.fillStyle = isPrimaryRef ? primary.hex : 'rgba(210,218,235,0.68)';
+        ctx.fillStyle = isPrimaryRef ? primary.hex : HUD.muted;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, -6, 0);
@@ -1956,7 +1966,7 @@ export class KeycapRenderer {
           ? `${p.name} · ${getRowCenterHeight(p, this.state.focusRow).toFixed(1)}mm`
           : p.name;
 
-        ctx.font = '600 11px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.font = HUD.sans;
         const tw = ctx.measureText(text).width;
         const px = pt[0] - tw * 0.5 - 8;
         const py = pt[1] - 11;
@@ -1968,17 +1978,17 @@ export class KeycapRenderer {
             ? p.hex
             : hexToRgba(p.hex, 0.72);
 
-        ctx.fillStyle = isDragged ? 'rgba(20, 26, 40, 0.94)' : 'rgba(13, 16, 24, 0.84)';
+        ctx.fillStyle = isDragged ? HUD.surface : HUD.surface;
         ctx.strokeStyle = borderCol;
         ctx.lineWidth = isDragged ? 2.0 : idx === 0 ? 1.5 : 1.1;
-        roundRectPath(ctx, px, py, tw + 16, 22, 6);
+        roundRectPath(ctx, px, py, tw + 16, 24, 4);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#f2f5fb';
+        ctx.fillStyle = HUD.ink;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, pt[0], py + 11.2);
+        ctx.fillText(text, pt[0], py + 12.5);
       });
       ctx.restore();
     } else if (this.state.mode === 'overlay' && selected.length > 0) {
@@ -1986,25 +1996,25 @@ export class KeycapRenderer {
       const lx = this.viewW - 16;
       const ly = 16;
       ctx.save();
-      ctx.font = '600 10.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.font = HUD.sans;
       let yCur = ly;
       selected.forEach((p, idx) => {
         const label = idx === 0 ? `${p.name} (Ref)` : p.name;
         const tw = ctx.measureText(label).width + 24;
         const bx = lx - tw;
-        ctx.fillStyle = 'rgba(13, 16, 24, 0.82)';
+        ctx.fillStyle = HUD.surface;
         ctx.strokeStyle = idx === 0 ? p.hex : 'rgba(255,255,255,0.12)';
         ctx.lineWidth = 1;
-        roundRectPath(ctx, bx, yCur, tw, 22, 6);
+        roundRectPath(ctx, bx, yCur, tw, 24, 4);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = p.hex;
-        ctx.fillRect(bx + 7, yCur + 7, 8, 8);
-        ctx.fillStyle = '#edf1f9';
+        ctx.fillRect(bx + 7, yCur + 8, 8, 8);
+        ctx.fillStyle = HUD.ink;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, bx + 19, yCur + 11.2);
-        yCur += 26;
+        ctx.fillText(label, bx + 19, yCur + 12.5);
+        yCur += 28;
       });
       ctx.restore();
     }
@@ -2119,7 +2129,7 @@ export class KeycapRenderer {
       };
 
       ctx.save();
-      ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = HUD.mono;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const sideX of sideXs) {
@@ -2135,7 +2145,7 @@ export class KeycapRenderer {
             ? 1 - 0.72 * hoverPresence
             : 1;
           ctx.globalAlpha = markerAlpha;
-          ctx.fillStyle = isFocusRowMarker ? '#6cb3ff' : 'rgba(200,208,224,0.58)';
+          ctx.fillStyle = isFocusRowMarker ? HUD.accent : HUD.muted;
           ctx.fillText(ROW_LABELS[r], pt[0], pt[1]);
         }
       }
@@ -2149,13 +2159,13 @@ export class KeycapRenderer {
       const linesTag = this.state.showTopoLines ? `${Math.round(this.state.topoLineOpacity * 100)}% lines` : null;
       const bx = 16;
       const by = 16;
-      const bw = 204;
-      const bh = hasSpacebar && !onlySpacebar ? 88 : 46;
+      const bw = 236;
+      const bh = hasSpacebar && !onlySpacebar ? 116 : 60;
       ctx.save();
-      ctx.fillStyle = 'rgba(13, 16, 24, 0.84)';
+      ctx.fillStyle = HUD.surface;
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';
       ctx.lineWidth = 1;
-      roundRectPath(ctx, bx, by, bw, bh, 8);
+      roundRectPath(ctx, bx, by, bw, bh, 4);
       ctx.fill();
       ctx.stroke();
 
@@ -2163,28 +2173,28 @@ export class KeycapRenderer {
         const grad = ctx.createLinearGradient(bx + 10, 0, bx + bw - 10, 0);
         stops.forEach(([at, color]) => grad.addColorStop(at, color));
         ctx.fillStyle = grad;
-        roundRectPath(ctx, bx + 10, y + 20, bw - 20, 7, 3.5);
+        roundRectPath(ctx, bx + 10, y + 26, bw - 20, 6, 1);
         ctx.fill();
 
-        ctx.fillStyle = '#e5ebf5';
-        ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.fillStyle = HUD.ink;
+        ctx.font = HUD.mono;
         ctx.textAlign = 'left';
-        ctx.fillText(title, bx + 10, y + 13);
-        ctx.fillStyle = 'rgba(210,218,236,0.75)';
-        ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
-        ctx.fillText('0.0', bx + 10, y + 39);
+        ctx.fillText(title, bx + 10, y + 18);
+        ctx.fillStyle = HUD.muted;
+        ctx.font = HUD.mono;
+        ctx.fillText('0.0', bx + 10, y + 49);
         if (mid) {
           ctx.textAlign = 'center';
-          ctx.fillText(mid, bx + bw * 0.48, y + 39);
+          ctx.fillText(mid, bx + bw * 0.48, y + 49);
         }
         ctx.textAlign = 'right';
-        ctx.fillText(max, bx + bw - 10, y + 39);
+        ctx.fillText(max, bx + bw - 10, y + 49);
       };
 
       if (!onlySpacebar) {
         drawScale(
           by,
-          `TOPO DEPTH · ${linesTag ?? 'concave'}`,
+          linesTag ? `Dish depth, ${linesTag}` : 'Dish depth',
           [
             [0.0, 'rgb(245,230,184)'],
             [0.22, 'rgb(61,214,179)'],
@@ -2200,8 +2210,8 @@ export class KeycapRenderer {
       if (hasSpacebar) {
         // Same colours as the convex branch of the topo shader
         drawScale(
-          onlySpacebar ? by : by + 42,
-          `SPACEBAR ARCH · ${(onlySpacebar && linesTag) || 'convex'}`,
+          onlySpacebar ? by : by + 56,
+          onlySpacebar && linesTag ? `Spacebar arch, ${linesTag}` : 'Spacebar arch',
           [
             [0.0, 'rgb(242,214,138)'],
             [1.0, 'rgb(245,133,71)'],
@@ -2244,7 +2254,7 @@ export class KeycapRenderer {
 
     if (dashed) {
       // High-contrast dark ink backing under dashes so surface reference lines pop on every keycap color & background
-      ctx.strokeStyle = 'rgba(6, 9, 15, 0.78)';
+      ctx.strokeStyle = 'rgba(14, 18, 20, 0.78)';
       ctx.lineWidth = 3.1;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -2261,7 +2271,7 @@ export class KeycapRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
     } else {
-      ctx.strokeStyle = 'rgba(6, 9, 15, 0.92)';
+      ctx.strokeStyle = 'rgba(14, 18, 20, 0.92)';
       ctx.lineWidth = 4.6;
       ctx.setLineDash([]);
       ctx.beginPath();
@@ -2290,7 +2300,7 @@ export class KeycapRenderer {
         const head = Math.min(6.8, len * 0.32);
         const wing = 3.6;
         ctx.fillStyle = color;
-        ctx.strokeStyle = 'rgba(6, 9, 15, 0.92)';
+        ctx.strokeStyle = 'rgba(14, 18, 20, 0.92)';
         ctx.lineWidth = 2.1;
         const tips: ([number, number] | null)[] = [
           t > 0.22 ? p0 : null,
@@ -2331,13 +2341,13 @@ export class KeycapRenderer {
 
     // Measure callout badge size
     const headText = `${profileName} · ${specLabel}`;
-    ctx.font = '600 10.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.font = HUD.sans;
     const headW = ctx.measureText(headText).width;
-    ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = HUD.mono;
     const valW = ctx.measureText(valueText).width;
 
     const cardW = Math.max(122, Math.max(headW + 26, valW + 18));
-    const cardH = 39;
+    const cardH = 50;
 
     const targetDirX = rawAx + 38 + cardW > bounds.x1 - 8 ? -1 : 1;
     const targetDirY = rawAy - 30 - cardH * 0.5 < bounds.y0 + 10 ? 1 : -1;
@@ -2384,7 +2394,7 @@ export class KeycapRenderer {
     const sx = dirX > 0 ? cx : cx + cardW;
     const ey = cy + cardH * 0.5;
     const ex = sx - dirX * 14;
-    const leaderStroke = '#ffffff';
+    const leaderStroke = HUD.ink;
 
     // Expanding lock-in halo ring on fresh anchor acquisition
     if (!ha.reducedMotion && ha.pulseT < 0.99) {
@@ -2424,7 +2434,7 @@ export class KeycapRenderer {
       ctx.globalAlpha = baseAlpha;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(6, 9, 15, 0.90)';
+      ctx.strokeStyle = 'rgba(14, 18, 20, 0.90)';
       ctx.lineWidth = 3.8;
       tracePoly();
       ctx.stroke();
@@ -2439,7 +2449,7 @@ export class KeycapRenderer {
     // Anchor target marker on the measurement point
     ctx.save();
     ctx.globalAlpha = baseAlpha;
-    ctx.fillStyle = 'rgba(6, 9, 15, 0.88)';
+    ctx.fillStyle = 'rgba(14, 18, 20, 0.88)';
     ctx.beginPath();
     ctx.arc(ax, ay, 6.2 * anchorScale, 0, Math.PI * 2);
     ctx.fill();
@@ -2461,25 +2471,25 @@ export class KeycapRenderer {
     if (cardAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = cardAlpha;
-      ctx.fillStyle = 'rgba(11, 14, 22, 0.96)';
+      ctx.fillStyle = HUD.surface;
       ctx.strokeStyle = colorHex;
       ctx.lineWidth = 1.3;
-      roundRectPath(ctx, cx, cy, cardW, cardH, 7);
+      roundRectPath(ctx, cx, cy, cardW, cardH, 4);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = colorHex;
-      ctx.fillRect(cx + 8, cy + 8.5, 7, 7);
+      ctx.fillRect(cx + 8, cy + 11.5, 7, 7);
 
-      ctx.fillStyle = '#cfd8ea';
-      ctx.font = '600 10.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.fillStyle = HUD.ink;
+      ctx.font = HUD.sans;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(headText, cx + 19, cy + 12.2);
+      ctx.fillText(headText, cx + 19, cy + 15.5);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillText(valueText, cx + 8, cy + 27.5);
+      ctx.fillStyle = HUD.ink;
+      ctx.font = HUD.mono;
+      ctx.fillText(valueText, cx + 8, cy + 35);
       ctx.restore();
     }
 
@@ -2540,8 +2550,8 @@ export class KeycapRenderer {
     let anchor: [number, number] | null = null;
     const col = p.hex;
     // Universal high-contrast CAD drafting palette (stands out cleanly against every keycap hue & topo overlay)
-    const measCol = '#ffffff';
-    const refCol = 'rgba(232, 240, 255, 0.88)';
+    const measCol = HUD.ink;
+    const refCol = HUD.muted;
     const extZ = halfBD + 5.2;
     const extX = halfBW + 5.2;
 
@@ -2630,7 +2640,7 @@ export class KeycapRenderer {
         drawDim(
           desk0P ? [desk0P[0], desk0P[1]] : null,
           desk1P ? [desk1P[0], desk1P[1]] : null,
-          '#5eead4',
+          HUD.accent,
           true
         );
         drawDim(
@@ -2856,8 +2866,8 @@ export class KeycapRenderer {
     const halfBD = p.baseD * 0.5;
     const wallTop = getWallTop(p);
     const col = p.hex;
-    const measCol = '#ffffff';
-    const refCol = 'rgba(232, 240, 255, 0.88)';
+    const measCol = HUD.ink;
+    const refCol = HUD.muted;
     const extSide = halfBD + 4.5;
     const extFront = halfBW + 4.5;
     let anchor: [number, number] | null = null;
@@ -2939,7 +2949,7 @@ export class KeycapRenderer {
           drawDim(
             [ctr[0] - extSide * pxPerMM, ctr[1] + deskRise],
             [ctr[0] + extSide * pxPerMM, ctr[1] - deskRise],
-            '#5eead4',
+            HUD.accent,
             true
           );
           drawDim(
@@ -3103,15 +3113,15 @@ export class KeycapRenderer {
     const stacked = this.viewW < 680;
     const padX = 18;
     const gap = 14;
-    const topPad = 142;
-    const botPad = 76;
+    const topPad = 140;
+    const botPad = 10;
 
     const fmtSlice = (v: number) =>
       Math.abs(v) < 0.05 ? '0.0 mm' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} mm`;
-    const sideTitle = `Side Cross-Section (Sagittal · x = ${fmtSlice(this.state.splitSliceX)})`;
-    const frontTitle = `Front Cross-Section (Coronal · z = ${
+    const sideTitle = `Side section, x = ${fmtSlice(this.state.splitSliceX)}`;
+    const frontTitle = `Front section, z = ${
       Math.abs(this.state.splitSliceZ) < 0.05 ? 'center' : fmtSlice(this.state.splitSliceZ)
-    })`;
+    }`;
 
     const panels = stacked
       ? [
@@ -3180,7 +3190,7 @@ export class KeycapRenderer {
       ctx.lineTo(x, yBot);
       ctx.lineTo(x + 3, yBot - 4);
       ctx.stroke();
-      ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = HUD.mono;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, x + 5, (yTop + yBot) * 0.5);
@@ -3206,7 +3216,7 @@ export class KeycapRenderer {
       ctx.lineTo(xR, y);
       ctx.lineTo(xR - 4, y + 3);
       ctx.stroke();
-      ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = HUD.mono;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(label, (xL + xR) * 0.5, y - 4);
@@ -3226,39 +3236,35 @@ export class KeycapRenderer {
 
     panels.forEach((panel) => {
       ctx.save();
-      ctx.fillStyle = 'rgba(13, 16, 23, 0.78)';
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-      ctx.lineWidth = 1;
-      roundRectPath(ctx, panel.x0, panel.y0, panel.w, panel.h, 12);
-      ctx.fill();
-      ctx.stroke();
-
-      roundRectPath(ctx, panel.x0 + 1, panel.y0 + 1, panel.w - 2, panel.h - 2, 11);
+      ctx.beginPath();
+      ctx.rect(panel.x0, panel.y0, panel.w, panel.h);
       ctx.clip();
 
       const originX = panel.x0 + panel.w * 0.5;
       // Room below the baseline for tick labels, the base dimension and the axis label, in that order
-      const originY = panel.y0 + panel.h - 62;
-      const baseDimY = originY + 32;
+      const originY = panel.y0 + panel.h - 78;
+      const baseDimY = originY + 46;
 
       const mmLeft = Math.floor((-panel.w * 0.5) / pxPerMM) - 1;
       const mmRight = Math.ceil((panel.w * 0.5) / pxPerMM) + 1;
       const mmTop = Math.ceil((originY - panel.y0) / pxPerMM) + 1;
-      ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = HUD.mono;
+      // Label every 10 mm when 5 mm ticks are too close for the text
+      const labelStep = 5 * pxPerMM < 34 ? 10 : 5;
 
       for (let x = mmLeft; x <= mmRight; x++) {
         const sx = originX + x * pxPerMM;
         const maj = x % 5 === 0;
-        ctx.strokeStyle = x === 0 ? 'rgba(93,169,255,0.28)' : maj ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.025)';
+        ctx.strokeStyle = x === 0 ? 'rgba(255,255,255,0.18)' : maj ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.025)';
         ctx.lineWidth = maj ? 1 : 0.75;
         ctx.beginPath();
         ctx.moveTo(sx, panel.y0 + 32);
         ctx.lineTo(sx, panel.y0 + panel.h - 22);
         ctx.stroke();
-        if (maj && Math.abs(x) <= 25 && this.state.splitOverlay) {
-          ctx.fillStyle = 'rgba(170,182,205,0.5)';
+        if (x % labelStep === 0 && Math.abs(x) <= 25 && this.state.splitOverlay) {
+          ctx.fillStyle = HUD.muted;
           ctx.textAlign = 'center';
-          ctx.fillText(`${x}`, sx, originY + 13);
+          ctx.fillText(`${x}`, sx, originY + 17);
         }
       }
       for (let y = -1; y <= mmTop; y++) {
@@ -3270,8 +3276,8 @@ export class KeycapRenderer {
         ctx.moveTo(panel.x0 + 8, sy);
         ctx.lineTo(panel.x0 + panel.w - 8, sy);
         ctx.stroke();
-        if (maj && y >= 0 && y <= 25) {
-          ctx.fillStyle = 'rgba(180,192,216,0.58)';
+        if (y % labelStep === 0 && y >= 0 && y <= 25 && sy > panel.y0 + 48) {
+          ctx.fillStyle = HUD.muted;
           ctx.textAlign = 'left';
           ctx.fillText(`${y}mm`, panel.x0 + 12, sy - 3);
         }
@@ -3392,11 +3398,11 @@ export class KeycapRenderer {
           const labelH = isDefaultSlice && !isConvex ? morphedH : slicePeakH;
           const [lx, ly] = toScreen(0, labelH + 1.2);
           ctx.fillStyle = strokeCol;
-          ctx.font = '600 10.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+          ctx.font = HUD.sans;
           ctx.textAlign = 'center';
-          ctx.fillText(p.name, lx, ly - 6);
-          ctx.fillStyle = 'rgba(220,226,240,0.72)';
-          ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
+          ctx.fillText(p.name, lx, ly - 12);
+          ctx.fillStyle = HUD.muted;
+          ctx.font = HUD.mono;
           ctx.fillText(
             isDefaultSlice
               ? `${getRowCenterHeight(p, r).toFixed(1)}mm · ${isConvex ? `${getSpacebarArch(p).toFixed(2)}a` : `${p.dishDepth.toFixed(2)}d`}`
@@ -3434,7 +3440,7 @@ export class KeycapRenderer {
               ctx.lineTo(dx + 24, dyRim);
               ctx.stroke();
               ctx.setLineDash([]);
-              drawArrowV(dx + 4, dyRim, dyDish, `${p.dishDepth.toFixed(2)} dish`, '#ffffff');
+              drawArrowV(dx + 4, dyRim, dyDish, `${p.dishDepth.toFixed(2)} dish`, HUD.ink);
             }
           } else {
             if (isDefaultSlice) {
@@ -3445,7 +3451,7 @@ export class KeycapRenderer {
 
               const [blx] = toScreen(-p.baseW * 0.5, 0);
               const [brx] = toScreen(p.baseW * 0.5, 0);
-              drawArrowH(blx, brx, baseDimY, `${p.baseW.toFixed(1)} mm base`, 'rgba(220,228,242,0.7)');
+              drawArrowH(blx, brx, baseDimY, `${p.baseW.toFixed(1)} mm base`, HUD.muted);
 
               if (!isConvex && p.dishType === 'cylindrical') {
                 const [dx, dyRim] = toScreen(0, h);
@@ -3457,7 +3463,7 @@ export class KeycapRenderer {
                 ctx.lineTo(dx + 24, dyRim);
                 ctx.stroke();
                 ctx.setLineDash([]);
-                drawArrowV(dx + 4, dyRim, dyDish, `${p.dishDepth.toFixed(2)} cyl`, '#ffffff');
+                drawArrowV(dx + 4, dyRim, dyDish, `${p.dishDepth.toFixed(2)} cyl`, HUD.ink);
               }
             } else {
               const [ax, ayTop] = toScreen(Math.max(uMax, p.baseW * 0.5) + 1.3, slicePeakH);
@@ -3467,7 +3473,7 @@ export class KeycapRenderer {
               if (cutBaseSpan > 2.0) {
                 const [blx] = toScreen(uMin, 0);
                 const [brx] = toScreen(uMax, 0);
-                drawArrowH(blx, brx, baseDimY, `${cutBaseSpan.toFixed(1)} mm span`, 'rgba(220,228,242,0.72)');
+                drawArrowH(blx, brx, baseDimY, `${cutBaseSpan.toFixed(1)} mm span`, HUD.muted);
               }
             }
           }
@@ -3481,21 +3487,19 @@ export class KeycapRenderer {
       }
 
       // Header bar inside each panel
-      ctx.fillStyle = 'rgba(13, 16, 23, 0.90)';
-      ctx.fillRect(panel.x0, panel.y0, panel.w, 32);
-      ctx.fillStyle = '#edf1f9';
-      ctx.font = '600 11px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.fillStyle = HUD.ink;
+      ctx.font = HUD.sans;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(panel.title, panel.x0 + 12, panel.y0 + 16);
-      ctx.fillStyle = panel.axis === 'side' ? '#5da9ff' : '#34d399';
-      ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = panel.axis === 'side' ? HUD.accent : HUD.accent;
+      ctx.font = HUD.mono;
       ctx.textAlign = 'right';
-      const tiltTag = panel.axis === 'side' && this.state.splitUseTilt ? ` · Tilt ${this.state.tiltDeg.toFixed(1)}°` : '';
-      ctx.fillText(`${ROW_LABELS[r]} Row${tiltTag}`, panel.x0 + panel.w - 12, panel.y0 + 16);
+      const tiltTag = panel.axis === 'side' && this.state.splitUseTilt ? `Tilt ${this.state.tiltDeg.toFixed(1)}°` : '';
+      ctx.fillText(tiltTag, panel.x0 + panel.w - 12, panel.y0 + 16);
 
-      ctx.fillStyle = 'rgba(190,200,220,0.62)';
-      ctx.font = '500 9.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = HUD.muted;
+      ctx.font = HUD.mono;
       ctx.textAlign = 'center';
       ctx.fillText(panel.axisLabel, panel.x0 + panel.w * 0.5, panel.y0 + panel.h - 11);
 
@@ -3520,20 +3524,20 @@ export class KeycapRenderer {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        const boxW = 98;
+        const boxW = 142;
         const bx = this.mouseX + 10 + boxW > panel.x0 + panel.w ? this.mouseX - boxW - 10 : this.mouseX + 10;
-        const by = this.mouseY - 24 < panel.y0 + 34 ? this.mouseY + 10 : this.mouseY - 24;
-        ctx.fillStyle = 'rgba(12,15,22,0.92)';
+        const by = this.mouseY - 28 < panel.y0 + 34 ? this.mouseY + 10 : this.mouseY - 28;
+        ctx.fillStyle = HUD.surface;
         ctx.strokeStyle = 'rgba(255,255,255,0.16)';
         ctx.lineWidth = 1;
-        roundRectPath(ctx, bx, by, boxW, 20, 4);
+        roundRectPath(ctx, bx, by, boxW, 24, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#eef2fa';
-        ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.fillStyle = HUD.ink;
+        ctx.font = HUD.mono;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${panel.axis === 'side' ? 'z' : 'x'}:${mxMM.toFixed(1)} y:${myMM.toFixed(1)}`, bx + 7, by + 10.5);
+        ctx.fillText(`${panel.axis === 'side' ? 'z' : 'x'}:${mxMM.toFixed(1)} y:${myMM.toFixed(1)}`, bx + 7, by + 12.5);
       }
 
       ctx.restore();

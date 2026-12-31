@@ -33,6 +33,7 @@ Data flows one way: `App.tsx` state → `RenderState` → `ViewportStage` → `K
 
 ### Conventions
 
+- The UI follows the Instrument design system (`@hellosamblack/design-system`). Use its `ix-*` classes and the `*-ix-*` Tailwind colours from `src/index.css`, not hex values. The canvas HUD cannot read CSS variables, so it uses the `HUD` constants in `webglRenderer.ts`. The theme is fixed to dark by `data-theme` in `index.html`, because the HUD is drawn for dark only.
 - Units are mm. X is width, Y is up, +Z is the front (towards the typist).
 - `heights` and `angles` are indexed `[F, 1, Q, A, Z, Spc]`. A positive angle raises the rear edge, which is the opposite of Signature Plastics drawings.
 - Row index 5 is the spacebar and is special-cased throughout: a convex top and zero `topZOff`. It is tilted by `angles[5]`. The arch height is `spacebarArch`, or `DEFAULT_SPACEBAR_ARCH` (1.45 mm) if unset. `getProfileRowMetrics` reports its dish depth as 0 and its centre height at the top of the arch. Peak height covers the typing rows only, except when the spacebar is the focus row: then it is the crest of the tilted arch.

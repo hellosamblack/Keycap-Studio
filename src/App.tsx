@@ -8,6 +8,7 @@ import {
   CameraPreset,
   HoveredSpec,
   KeycapProfile,
+  getProfilePeak,
   PROFILES,
   SHAPE_FILTER_DEFAULTS,
   ShapeFilter,
@@ -54,6 +55,17 @@ export default function App() {
         .filter((p): p is KeycapProfile => Boolean(p)),
     [selectedIds]
   );
+
+  const finding = useMemo(() => {
+    const peaks = selectedProfiles
+      .map((p) => ({ name: p.name, h: getProfilePeak(p, focusRow).height }))
+      .sort((a, b) => a.h - b.h);
+    const low = peaks[0];
+    const high = peaks[peaks.length - 1];
+    if (!low) return '';
+    if (peaks.length === 1) return `${low.name} peaks at ${low.h.toFixed(1)} mm`;
+    return `${low.name} is lowest at ${low.h.toFixed(1)} mm, ${high.name} tallest at ${high.h.toFixed(1)} mm`;
+  }, [selectedProfiles, focusRow]);
 
   const selectCamPreset = useCallback((preset: CameraPreset) => {
     setActiveCam(preset);
@@ -242,12 +254,12 @@ export default function App() {
   }, []);
 
   return (
-    <div className="w-screen h-screen flex flex-col overflow-hidden bg-[#0b0d12] text-[#edf0f7]">
+    <div className="w-screen h-screen flex flex-col overflow-hidden bg-ix-bg text-ix-ink">
       <TopBar
         leftOpen={leftOpen}
         onToggleLeft={() => setLeftOpen((v) => !v)}
         tiltDeg={tiltDeg}
-        settingsOpen={settingsOpen}
+        finding={finding}
         onOpenSettings={() => setSettingsOpen(true)}
         onResetAll={handleResetAll}
       />
@@ -256,14 +268,14 @@ export default function App() {
         {leftOpen && (
           <div
             onClick={() => setLeftOpen(false)}
-            className="lg:hidden fixed inset-0 top-[48px] bg-black/50 backdrop-blur-[2px] z-20"
+            className="lg:hidden fixed inset-0 top-[60px] bg-ix-bg/70 z-20"
             aria-hidden="true"
           />
         )}
 
         {/* Left Active Profiles & Grouped Specs Table */}
         <div
-          className={`shrink-0 fixed lg:static inset-y-0 top-[48px] lg:top-0 left-0 z-30 h-[calc(100vh-48px)] lg:h-full transition-transform duration-200 ease-out ${
+          className={`shrink-0 fixed lg:static inset-y-0 top-[60px] lg:top-0 left-0 z-30 h-[calc(100vh-60px)] lg:h-full transition-transform duration-200 ease-out ${
             leftOpen ? 'translate-x-0' : '-translate-x-full lg:hidden'
           }`}
         >
@@ -324,7 +336,6 @@ export default function App() {
         shapeFilter={shapeFilter}
         onShapeFilterChange={handleShapeFilterChange}
         onToggleProfile={handleToggleProfile}
-        onApplyPreset={handleApplyPreset}
       />
 
       {/* Keyboard Angle & Display Settings Modal */}

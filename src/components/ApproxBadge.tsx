@@ -2,7 +2,7 @@
 export function ApproxBadge() {
   return (
     <span
-      className="ml-1 text-[#f5b942] font-semibold cursor-help"
+      className="ml-1 text-ix-ink-muted cursor-help"
       title="Approximate: some dimensions are not confirmed by a reliable source"
       aria-label="approximate dimensions"
     >

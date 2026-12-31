@@ -1,13 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
   ChevronDown,
   ChevronUp,
-  GripVertical,
-  Info,
   Plus,
-  Rows3,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
@@ -45,30 +40,10 @@ interface ProfileSidebarProps {
   onOpenModifyModal: () => void;
 }
 
-/**
- * Computes a high-legibility dark-mode heatmap cell tint and bottom accent bar
- * for a normalized value t in [0, 1] (cool blue -> teal -> amber -> coral rose).
- */
-function getHeatmapColors(t: number): { bg: string; bar: string } {
-  const clamped = Math.max(0, Math.min(1, t));
-  const stops: [number, number, number][] = [
-    [37, 99, 235],   // 0.00 low: ocean blue
-    [20, 184, 166],  // 0.33 mid-low: teal
-    [217, 119, 6],   // 0.67 mid-high: warm amber
-    [225, 29, 72],   // 1.00 high: coral rose
-  ];
-  const scaled = clamped * (stops.length - 1);
-  const idx = Math.min(stops.length - 2, Math.floor(scaled));
-  const frac = scaled - idx;
-  const c0 = stops[idx];
-  const c1 = stops[idx + 1];
-  const r = Math.round(c0[0] + (c1[0] - c0[0]) * frac);
-  const g = Math.round(c0[1] + (c1[1] - c0[1]) * frac);
-  const b = Math.round(c0[2] + (c1[2] - c0[2]) * frac);
-  return {
-    bg: `rgba(${r}, ${g}, ${b}, 0.30)`,
-    bar: `rgba(${r}, ${g}, ${b}, 0.85)`,
-  };
+/** Single-hue heatmap tint: stronger accent means a larger value (t in [0, 1]) */
+function getHeatmapColor(t: number): string {
+  const pct = Math.round(6 + Math.max(0, Math.min(1, t)) * 44);
+  return `color-mix(in srgb, var(--ix-accent) ${pct}%, var(--ix-bg))`;
 }
 
 export function ProfileSidebar({
@@ -464,48 +439,33 @@ export function ProfileSidebar({
   return (
     <aside
       style={{ width: `${effectiveWidth}px` }}
-      className={`relative max-w-[92vw] h-full bg-[#11141c] border-r border-white/[0.08] flex flex-col overflow-hidden select-none ${
+      className={`relative max-w-[92vw] h-full bg-ix-bg border-r border-ix-line flex flex-col overflow-hidden select-none ${
         isResizing ? '' : 'transition-[width] duration-200 ease-out'
       }`}
     >
-      {/* Sidebar Header */}
-      <div className="px-3.5 py-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-[12.5px] font-semibold text-[#eef1f8] leading-tight">
-            Profiles ({selectedProfiles.length}/5)
-          </h2>
-          <p className="text-[10.5px] text-[#7a849c] mt-0.5 truncate">
-            Drag headers to reorder · Deltas relative to Ref
-          </p>
+      <div className="studio-compact px-4 py-3 border-b border-ix-line">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="ix-label">Presets</span>
+          {customWidth !== null && (
+            <button type="button" onClick={() => setCustomWidth(null)} className="ix-link text-sm">
+              Fit width to columns
+            </button>
+          )}
         </div>
-        {customWidth !== null && (
-          <button
-            type="button"
-            onClick={() => setCustomWidth(null)}
-            title="Reset sidebar to auto-fit all columns"
-            className="text-[10px] text-[#7f8ba6] hover:text-[#96caff] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Auto-fit
-          </button>
-        )}
-      </div>
-
-      {/* Quick Presets Section */}
-      <div className="px-3.5 py-2 border-b border-white/[0.08] bg-[#0e1118]/75 space-y-1.5">
-        <span className="block text-[10px] font-medium text-[#758098]">Presets</span>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {COMPARISON_PRESETS.map((preset) => {
             const active = selectedKey === preset.profileIds.join(',');
             return (
               <button
                 key={preset.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onApplyPreset(preset.profileIds)}
                 title={preset.description}
-                className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer border ${
+                className={`py-0.5 border-b-2 whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#5da9ff]/18 border-[#5da9ff]/45 text-[#96caff]'
-                    : 'bg-[#151925] border-white/[0.07] text-[#9aa4b8] hover:text-white hover:border-white/[0.18]'
+                    ? 'border-ix-accent text-ix-ink'
+                    : 'border-transparent text-ix-ink-muted hover:text-ix-ink'
                 }`}
               >
                 {preset.label}
@@ -525,17 +485,17 @@ export function ProfileSidebar({
       {/* Transposed Spec Table (Profiles as Real-Time Draggable Columns, Grouped Specs as Rows) */}
       <div className="relative flex-1 min-h-0 flex flex-col" ref={pickerRef}>
         {rowPickerOpen && (
-          <div className="absolute top-[46px] left-3 right-3 z-30 p-3 rounded-xl bg-[#0e1118]/98 backdrop-blur-md border border-white/[0.14] shadow-[0_18px_44px_rgba(0,0,0,0.68)] max-h-[calc(100%-58px)] overflow-y-auto studio-scroll space-y-3">
-            <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.08]">
-              <span className="text-[11.5px] font-semibold text-[#e6ecf7]">
-                Select Visible Rows ({ROW_LABELS[focusRow]} Row)
+          <div className="absolute top-[58px] left-3 right-3 z-40 p-4 ix-float max-h-[calc(100%-58px)] overflow-y-auto studio-scroll space-y-3">
+            <div className="flex items-center justify-between pb-1.5 border-b border-ix-line">
+              <span className="text-base font-semibold text-ix-ink">
+                Measurements to show
               </span>
               <button
                 type="button"
                 onClick={() => setVisibleSpecs(DEFAULT_TRANSPOSED_SPECS)}
-                className="text-[10.5px] text-[#5da9ff] hover:underline cursor-pointer"
+                className="text-sm text-ix-accent-text hover:underline cursor-pointer"
               >
-                Reset default
+                Restore defaults
               </button>
             </div>
 
@@ -544,35 +504,21 @@ export function ProfileSidebar({
                 const groupCols = SPEC_COLUMNS.filter((c) => c.group === group.id);
                 return (
                   <div key={group.id} className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold text-[#7f8aa3]">
+                    <div className="text-sm font-semibold text-ix-ink-muted">
                       {group.label}
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {groupCols.map((col) => {
                         const checked = visibleSpecs.includes(col.id);
                         return (
-                          <button
+                          <label
                             key={col.id}
-                            type="button"
-                            onClick={() => toggleSpec(col.id)}
                             title={col.description}
-                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md text-left text-[11px] transition-colors cursor-pointer ${
-                              checked
-                                ? 'bg-[#1a2232] text-[#edf1f9]'
-                                : 'text-[#828ca3] hover:bg-white/[0.04] hover:text-[#c7cfe0]'
-                            }`}
+                            className="flex items-center gap-2 py-1 cursor-pointer"
                           >
-                            <span
-                              className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 ${
-                                checked
-                                  ? 'bg-[#5da9ff] border-[#5da9ff] text-[#090c12]'
-                                  : 'border-white/[0.2]'
-                              }`}
-                            >
-                              {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                            </span>
+                            <input type="checkbox" checked={checked} onChange={() => toggleSpec(col.id)} />
                             <span className="truncate">{col.label}</span>
-                          </button>
+                          </label>
                         );
                       })}
                     </div>
@@ -585,36 +531,30 @@ export function ProfileSidebar({
 
         <div className="flex-1 overflow-auto studio-scroll">
           <table ref={tableRef} className="w-full border-collapse text-left">
-            <thead className="sticky top-0 z-20 bg-[#141824]">
-              <tr className="border-b border-white/[0.1]">
+            <thead className="sticky top-0 z-20 bg-ix-bg">
+              <tr className="border-b border-ix-line">
                 {/* Top-Left Corner Header: Rows Picker + Modify Profiles */}
                 <th
                   ref={labelHeaderRef}
-                  className="sticky left-0 z-30 bg-[#141824] py-2 pl-2.5 pr-2 align-middle border-r border-white/[0.10] min-w-[148px]"
+                  className="sticky left-0 z-30 bg-ix-bg py-2 pl-2.5 pr-2 align-middle border-r border-ix-line min-w-[148px]"
                 >
-                  <div className="inline-flex items-center gap-1">
+                  <div className="studio-compact inline-flex items-center gap-2 font-normal">
                     <button
                       type="button"
+                      aria-expanded={rowPickerOpen}
                       onClick={() => setRowPickerOpen((v) => !v)}
-                      title="Select visible spec rows"
-                      className={`h-6 px-2 rounded-md border text-[10.5px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-                        rowPickerOpen
-                          ? 'bg-[#5da9ff]/18 border-[#5da9ff]/45 text-[#96caff]'
-                          : 'bg-[#0c0f16] border-white/[0.1] text-[#9aa4b8] hover:text-white hover:border-white/[0.2]'
-                      }`}
+                      title="Choose which measurements to show"
+                      className="ix-btn"
                     >
-                      <Rows3 className="w-3 h-3" />
-                      <span>Rows</span>
+                      Rows
                     </button>
-
                     <button
                       type="button"
                       onClick={onOpenModifyModal}
-                      title="Add or remove compared keycap profiles"
-                      className="h-6 px-2 rounded-md border bg-[#0c0f16] border-white/[0.1] hover:border-[#5da9ff]/45 hover:bg-[#192235] text-[10.5px] font-medium text-[#c5cfe3] hover:text-white inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                      title="Add or remove profiles"
+                      className="ix-btn"
                     >
-                      <SlidersHorizontal className="w-3 h-3 text-[#5da9ff]" />
-                      <span>Modify</span>
+                      Profiles
                     </button>
                   </div>
                 </th>
@@ -649,7 +589,7 @@ export function ProfileSidebar({
                       }}
                       style={colTransformStyle}
                       onPointerDown={(e) => handleColumnPointerDown(p.id, e)}
-                      title={`${p.name} — Drag header left/right to reorder`}
+                      title={`${p.name}: drag to reorder. The first column is the reference.`}
                       className={`group/col relative py-2 px-2 text-right align-bottom min-w-[68px] touch-none ${
                         selectedProfiles.length > 1
                           ? isDragged
@@ -658,10 +598,10 @@ export function ProfileSidebar({
                           : ''
                       } ${
                         isDragged
-                          ? 'bg-[#1f2940] shadow-[0_6px_18px_rgba(0,0,0,0.48)] ring-1 ring-[#5da9ff]/55 rounded-t-md'
+                          ? 'bg-ix-surface-2 ring-1 ring-ix-accent rounded'
                           : isPrimary
-                          ? 'bg-[#5da9ff]/[0.10]'
-                          : 'hover:bg-white/[0.03]'
+                          ? 'bg-ix-surface-2'
+                          : 'hover:bg-ix-surface-2'
                       }`}
                     >
                       {canRemove && !activeDragId && (
@@ -675,7 +615,7 @@ export function ProfileSidebar({
                           }}
                           aria-label={`Remove ${p.name}`}
                           title={`Remove ${p.name}`}
-                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#0d1018]/90 border border-white/[0.15] text-[#9aa4b8] hover:text-white hover:bg-[#e11d48]/80 hover:border-[#e11d48] flex items-center justify-center opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer z-10"
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-ix-bg border border-ix-line text-ix-ink-muted hover:text-ix-ink flex items-center justify-center opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer z-10"
                         >
                           <X className="w-2.5 h-2.5" />
                         </button>
@@ -683,26 +623,21 @@ export function ProfileSidebar({
 
                       <div className="flex flex-col items-end gap-0.5">
                         <div className="inline-flex items-center gap-1">
-                          <GripVertical
-                            className={`w-3 h-3 shrink-0 transition-colors ${
-                              isDragged ? 'text-[#7ebbff]' : 'text-[#5c667d] group-hover/col:text-[#9aa6be]'
-                            }`}
-                          />
                           <span
                             className="w-2 h-2 rounded-[2px] shrink-0"
                             style={{ backgroundColor: p.hex }}
                           />
-                          <span className="text-[11.5px] font-semibold text-[#f1f4fa] whitespace-nowrap">
+                          <span className="text-base font-semibold text-ix-ink whitespace-nowrap">
                             {p.name}
                             {(p.approximate || (focusRow === 5 && p.spacebarArch == null)) && <ApproxBadge />}
                           </span>
                         </div>
                         <span
-                          className={`text-[9.5px] font-medium leading-none ${
-                            isPrimary ? 'text-[#7ebbff]' : 'text-[#66718a]'
+                          className={`text-sm font-semibold leading-none ${
+                            isPrimary ? 'text-ix-accent-text' : 'text-ix-ink-muted'
                           }`}
                         >
-                          {isPrimary ? 'Ref' : 'Δ Ref'}
+                          {isPrimary ? 'reference' : 'difference'}
                         </span>
                       </div>
                     </th>
@@ -726,10 +661,10 @@ export function ProfileSidebar({
                       onClick={onOpenModifyModal}
                       aria-label="Add another keycap profile"
                       title="Add keycap profile"
-                      className={`w-6 h-6 rounded-md border border-dashed flex items-center justify-center mx-auto transition-all cursor-pointer ${
+                      className={`w-6 h-6 rounded border border-dashed flex items-center justify-center mx-auto transition-all cursor-pointer ${
                         addColHovered && !activeDragId
-                          ? 'opacity-100 border-[#5da9ff]/60 bg-[#5da9ff]/15 text-[#96caff]'
-                          : 'opacity-0 focus:opacity-100 border-white/[0.18] text-[#8c96ab]'
+                          ? 'opacity-100 border-ix-accent bg-ix-surface-2 text-ix-accent-text'
+                          : 'opacity-0 focus:opacity-100 border-ix-line text-ix-ink-muted'
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -746,34 +681,28 @@ export function ProfileSidebar({
                   <Fragment key={group.id}>
                     {/* Group Divider Header Row with More Info button */}
                     <tr
-                      className={`bg-[#141824]/85 ${
-                        gIdx > 0 ? 'border-t border-white/[0.14]' : ''
-                      } border-b border-white/[0.07]`}
+                      className={`bg-ix-bg ${
+                        gIdx > 0 ? 'border-t border-ix-line' : ''
+                      } border-b border-ix-line`}
                       onMouseEnter={handleDividerPointer}
                       onMouseMove={handleDividerPointer}
                     >
                       <td colSpan={totalColSpan} className="py-1.5 px-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-semibold text-[#8490aa]">
+                          <span className="text-sm font-semibold text-ix-ink-muted">
                             {group.label}
-                            {(group.id === 'heights' || group.id === 'angles') && (
-                              <span className="font-mono font-normal text-[#65708a] ml-1.5">
-                                · Row {ROW_LABELS[focusRow]}
-                              </span>
-                            )}
                           </span>
 
                           <button
                             type="button"
                             onClick={() => toggleInfoGroup(group.id)}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 rounded text-sm font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                               isInfoOpen
-                                ? 'bg-[#5da9ff]/20 text-[#96caff]'
-                                : 'text-[#8c98b2] hover:text-white hover:bg-white/[0.06]'
+                                ? 'bg-ix-surface-2 text-ix-accent-text'
+                                : 'text-ix-ink-muted hover:text-ix-ink hover:bg-ix-surface-2'
                             }`}
                           >
-                            <Info className="w-3 h-3" />
-                            <span>{isInfoOpen ? 'Hide info' : 'More info'}</span>
+                            <span>{isInfoOpen ? 'Hide diagram' : 'Show diagram'}</span>
                           </button>
                         </div>
                       </td>
@@ -810,17 +739,17 @@ export function ProfileSidebar({
                           onClick={() => toggleHeatmapRow(col.id, isNumeric)}
                           title={
                             isNumeric
-                              ? `${col.description} — Click row to ${isHeatmapOn ? 'hide' : 'show'} heatmap; hover to show on cap`
-                              : `${col.description} — Hover to highlight cap`
+                              ? `${col.description}. Click the row to ${isHeatmapOn ? 'hide' : 'show'} heatmap; hover to show on cap`
+                              : `${col.description}. Hover to highlight cap`
                           }
-                          className={`border-b border-white/[0.045] transition-colors ${
+                          className={`border-b border-ix-line transition-colors ${
                             isNumeric ? 'cursor-pointer' : ''
-                          } ${isRowHovered ? 'bg-white/[0.04]' : 'hover:bg-white/[0.025]'}`}
+                          } ${isRowHovered ? 'bg-ix-surface-2' : 'hover:bg-ix-surface-2'}`}
                         >
                           <td
                             onMouseEnter={() => !activeDragId && onHoverSpec({ specId: col.id, profileId: null })}
-                            className={`sticky left-0 z-10 py-1.5 pl-2.5 pr-2 border-r border-white/[0.08] whitespace-nowrap transition-colors ${
-                              isRowHovered ? 'bg-[#171c29]' : 'bg-[#11141c]'
+                            className={`sticky left-0 z-10 py-1.5 pl-2.5 pr-2 border-r border-ix-line whitespace-nowrap transition-colors ${
+                              isRowHovered ? 'bg-ix-bg' : 'bg-ix-bg'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1.5">
@@ -828,22 +757,22 @@ export function ProfileSidebar({
                                 <span
                                   className={`w-1.5 h-1.5 rounded-full shrink-0 transition-opacity ${
                                     isHeatmapOn
-                                      ? 'bg-gradient-to-tr from-[#2563eb] via-[#14b8a6] to-[#e11d48] opacity-100'
+                                      ? 'bg-ix-accent opacity-100'
                                       : isRowHovered
-                                      ? 'bg-[#5da9ff] opacity-90'
+                                      ? 'bg-ix-accent opacity-90'
                                       : 'opacity-0'
                                   }`}
                                 />
                                 <span
-                                  className={`text-[11.5px] truncate ${
-                                    isHeatmapOn || isRowHovered ? 'text-[#f2f5fb] font-medium' : 'text-[#cfd6e6]'
+                                  className={`text-base truncate ${
+                                    isHeatmapOn || isRowHovered ? 'text-ix-ink font-semibold' : 'text-ix-ink'
                                   }`}
                                 >
                                   {col.label}
                                 </span>
                               </span>
                               {col.unit !== 'tier' && col.unit !== 'rows' && (
-                                <span className="text-[9.5px] font-mono text-[#6a748b]">
+                                <span className="text-sm font-mono text-ix-ink-muted">
                                   {col.unit}
                                 </span>
                               )}
@@ -871,9 +800,7 @@ export function ProfileSidebar({
                               const raw = numericValues[idx] as number;
                               const span = maxVal - minVal;
                               const norm = span < 1e-4 ? 0.35 : (raw - minVal) / span;
-                              const { bg, bar } = getHeatmapColors(norm);
-                              cellStyle.backgroundColor = bg;
-                              cellStyle.boxShadow = `inset 0 -2px 0 ${bar}`;
+                              cellStyle.backgroundColor = getHeatmapColor(norm);
                             }
                             if (isDragged) {
                               cellStyle.transform = `translate3d(${dragOffsetX}px, 0, 0)`;
@@ -901,17 +828,17 @@ export function ProfileSidebar({
                                 onMouseEnter={() =>
                                   !activeDragId && onHoverSpec({ specId: col.id, profileId: p.id })
                                 }
-                                className={`py-1.5 px-2 text-right font-mono tabular-nums text-[11px] whitespace-nowrap transition-colors duration-150 ${
+                                className={`py-1.5 px-2 text-right font-mono tabular-nums text-sm whitespace-nowrap transition-colors duration-150 ${
                                   isHeatmapOn
-                                    ? 'text-[#f6f9ff] font-semibold'
+                                    ? 'text-ix-ink'
                                     : isDragged
-                                    ? 'bg-[#1c2538]/95 text-[#f4f7fc]'
+                                    ? 'bg-ix-surface-2 text-ix-ink'
                                     : isPrimary
-                                    ? 'bg-[#5da9ff]/[0.05] text-[#f0f4fc] font-medium'
+                                    ? 'bg-ix-surface-2 text-ix-ink'
                                     : deltaRes.isZero
-                                    ? 'text-[#7c879f]'
-                                    : 'text-[#e4e9f5]'
-                                } ${isCellHovered ? 'outline outline-1 -outline-offset-1 outline-white/45' : ''}`}
+                                    ? 'text-ix-ink-muted'
+                                    : 'text-ix-ink'
+                                } ${isCellHovered ? 'outline outline-1 -outline-offset-1 outline-ix-accent' : ''}`}
                               >
                                 {displayText}
                               </td>
@@ -934,7 +861,7 @@ export function ProfileSidebar({
                               onMouseLeave={() => setAddColHovered(false)}
                               title="Click to add keycap profile"
                               className={`w-9 cursor-pointer transition-colors ${
-                                addColHovered && !activeDragId ? 'bg-[#5da9ff]/[0.06]' : ''
+                                addColHovered && !activeDragId ? 'bg-ix-surface-2' : ''
                               }`}
                             />
                           )}
@@ -950,25 +877,24 @@ export function ProfileSidebar({
       </div>
 
       {/* Collapsible Profile Notes & Market Footer */}
-      <div className="border-t border-white/[0.08] bg-[#0e1118]/90">
+      <div className="border-t border-ix-line bg-ix-bg">
         <button
           type="button"
           onClick={() => setNotesOpen((v) => !v)}
-          className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11.5px] text-[#9aa4b8] hover:text-white transition-colors cursor-pointer"
+          className="w-full px-3.5 py-2.5 flex items-center justify-between text-base text-ix-ink-muted hover:text-ix-ink transition-colors cursor-pointer"
         >
-          <span className="font-medium">Profile Notes &amp; Sources</span>
-          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono tabular-nums text-[#78829a]">
-            <span>Row {ROW_LABELS[focusRow]}</span>
+          <span className="font-semibold">Notes and sources</span>
+          <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-ix-ink-muted">
             {notesOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
           </span>
         </button>
 
         {notesOpen && (
-          <div className="max-h-[240px] overflow-y-auto studio-scroll px-3.5 pb-3 pt-1 space-y-2.5 border-t border-white/[0.06]">
+          <div className="max-h-[240px] overflow-y-auto studio-scroll px-3.5 pb-3 pt-1 space-y-2.5 border-t border-ix-line">
             {selectedProfiles.map((p) => (
               <div
                 key={p.id}
-                className="space-y-0.5 pb-2.5 border-b border-white/[0.05] last:border-b-0 last:pb-0"
+                className="space-y-0.5 pb-2.5 border-b border-ix-line last:border-b-0 last:pb-0"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -976,21 +902,21 @@ export function ProfileSidebar({
                       className="w-2 h-2 rounded-[2px] shrink-0"
                       style={{ backgroundColor: p.hex }}
                     />
-                    <span className="text-[11.5px] font-semibold text-[#eef1f8] truncate">
+                    <span className="text-base font-semibold text-ix-ink truncate">
                       {p.name}
                       {(p.approximate || (focusRow === 5 && p.spacebarArch == null)) && <ApproxBadge />}
                     </span>
                   </div>
-                  <span className="text-[10px] text-[#848fa6] whitespace-nowrap">
+                  <span className="text-sm text-ix-ink-muted whitespace-nowrap">
                     {p.availability} · {p.maker}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#9da7bc] leading-relaxed">
+                <p className="text-sm text-ix-ink-muted leading-relaxed">
                   {p.note}
-                  {p.approximate && <span className="text-[#f5b942]"> ≈ Some dimensions are approximate.</span>}
+                  {p.approximate && <span className="text-ix-ink-muted"> Some dimensions are approximate.</span>}
                 </p>
-                <details className="text-[11px] leading-relaxed text-[#a9b8cf]">
-                  <summary className="cursor-pointer text-[#7ebbff]">Dimension sources · {ROW_LABELS[focusRow]}</summary>
+                <details className="text-sm leading-relaxed text-ix-ink-muted">
+                  <summary className="cursor-pointer text-ix-accent-text">Dimension sources · {ROW_LABELS[focusRow]}</summary>
                   {Object.entries(dimensionSources(p, focusRow)).map(([label, source]) => (
                     <div key={label}><strong>{label}</strong> · {source}</div>
                   ))}
@@ -1011,8 +937,8 @@ export function ProfileSidebar({
         <div
           className={`absolute top-0 right-0 bottom-0 w-[2px] transition-colors ${
             isResizing
-              ? 'bg-[#5da9ff]'
-              : 'bg-transparent group-hover/resize:bg-[#5da9ff]/60'
+              ? 'bg-ix-accent'
+              : 'bg-transparent group-hover/resize:bg-ix-surface-2'
           }`}
         />
       </div>
