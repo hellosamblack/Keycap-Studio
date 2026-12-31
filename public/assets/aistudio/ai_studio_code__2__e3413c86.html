@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D Spherical Keycap Profile Comparator — KSA & Similar Profiles</title>
+<style>
+  :root {
+    --bg: #0e1015;
+    --panel: #151821;
+    --panel-elev: #1b1f2b;
+    --border: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #eef1f7;
+    --muted: #9099ad;
+    --accent: #67b0ff;
+    --accent-soft: rgba(103, 176, 255, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 306px 1fr;
+    width: 100%;
+    height: 100%;
+    min-height: 540px;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 20;
+  }
+
+  .brand {
+    padding: 13px 15px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand h1 {
+    margin: 0 0 3px;
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand .badge {
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--mono);
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 6px;
+    border-radius: 99px;
+  }
+  .brand p {
+    margin: 0;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .quick-row {
+    display: flex;
+    gap: 5px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .quick-btn {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: var(--panel-elev);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 550;
+    padding: 5px 5px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .quick-btn:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+    background: #232838;
+  }
+
+  .profile-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 10px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.14) transparent;
+  }
+  .group-label {
+    font-size: 9.5px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #6b7488;
+    padding: 8px 6px 4px;
+  }
+
+  .profile-item {
+    display: grid;
+    grid-template-columns: 13px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    margin-bottom: 2.5px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+    user-select: none;
+  }
+  .profile-item:hover { background: rgba(255, 255, 255, 0.04); }
+  .profile-item.selected {
+    background: rgba(255, 255, 255, 0.055);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .profile-item.primary {
+    border-color: rgba(103, 176, 255, 0.45);
+    background: rgba(103, 176, 255, 0.08);
+  }
+
+  .swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 3.5px;
+    border: 1.5px solid rgba(255,255,255,0.2);
+  }
+  .profile-item.selected .swatch {
+    border-color: rgba(255,255,255,0.8);
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.08);
+  }
+  .profile-item:not(.selected) .swatch { opacity: 0.35; }
+
+  .p-info { min-width: 0; }
+  .p-top { display: flex; align-items: center; gap: 4px; }
+  .p-name { font-size: 12px; font-weight: 650; color: var(--text); }
+  .profile-item:not(.selected) .p-name { color: #adb5c7; }
+  .p-tag {
+    font-size: 8.5px;
+    font-family: var(--mono);
+    font-weight: 600;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.07);
+    color: #b8c1d4;
+  }
+  .p-tag.ref { background: rgba(103, 176, 255, 0.2); color: #8cc4ff; }
+  .p-tag.common { background: rgba(77, 214, 166, 0.18); color: #6fe3ba; }
+  .p-tag.direct { background: rgba(250, 199, 74, 0.16); color: #fcd36e; }
+  .p-tag.niche { background: rgba(245, 105, 125, 0.14); color: #f792a0; }
+  .p-sub {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .p-metrics {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.25;
+    color: var(--text);
+  }
+  .p-metrics span { display: block; font-size: 9px; color: var(--muted); }
+
+  /* Controls Footer */
+  .sidebar-controls {
+    border-top: 1px solid var(--border);
+    padding: 10px 13px 11px;
+    background: #12151d;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ctrl-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .ctrl-line strong {
+    color: var(--text);
+    font-family: var(--mono);
+    font-weight: 600;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    appearance: none;
+    background: rgba(255,255,255,0.12);
+    border-radius: 99px;
+    outline: none;
+    cursor: pointer;
+    margin: 3px 0 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #0e1015;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  }
+
+  .toggle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .toggle-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-elev);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 560;
+    padding: 5.5px 6px;
+    border-radius: 7px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .toggle-btn:hover { color: var(--text); border-color: var(--border-strong); }
+  .toggle-btn.active {
+    background: var(--accent-soft);
+    border-color: rgba(103, 176, 255, 0.5);
+    color: #9acbff;
+  }
+  .toggle-btn.topo-on.active {
+    background: rgba(77, 214, 166, 0.15);
+    border-color: rgba(77, 214, 166, 0.55);
+    color: #7ee8c3;
+  }
+  .toggle-btn.grid-on.active {
+    background: rgba(250, 199, 74, 0.14);
+    border-color: rgba(250, 199, 74, 0.52);
+    color: #fde08d;
+  }
+
+  .warp-wrap {
+    display: none;
+    padding: 2px 0 1px;
+  }
+  .warp-wrap.show { display: block; }
+
+  .q12-note {
+    font-size: 9.5px;
+    color: #7c8599;
+    line-height: 1.35;
+    border-top: 1px dashed rgba(255,255,255,0.08);
+    padding-top: 6px;
+  }
+
+  /* VIEWPORT */
+  .viewport {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, #1d2230 0%, #10131b 60%, #0b0d12 100%);
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #gl-canvas { cursor: grab; }
+  #gl-canvas:active { cursor: grabbing; }
+  #hud-canvas { pointer-events: none; }
+
+  /* Floating Toolbars */
+  .top-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 10;
+    flex-wrap: wrap;
+  }
+  .pill-group {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: rgba(18, 21, 30, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 560;
+    padding: 5.5px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active {
+    background: rgba(255, 255, 255, 0.13);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  .bottom-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .hint-chip {
+    pointer-events: none;
+    font-size: 10.5px;
+    color: rgba(220, 226, 240, 0.68);
+    background: rgba(14, 17, 24, 0.68);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.07);
+    padding: 5px 9px;
+    border-radius: 8px;
+  }
+
+  /* Specs Table Drawer */
+  .specs-card {
+    position: absolute;
+    top: 56px;
+    right: 12px;
+    width: 390px;
+    max-width: calc(100% - 24px);
+    max-height: calc(100% - 116px);
+    overflow-y: auto;
+    background: rgba(16, 19, 27, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+    z-index: 14;
+    font-size: 11px;
+    display: none;
+  }
+  .specs-card.open { display: block; }
+  .specs-card h2 {
+    margin: 0 0 8px;
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--text);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .specs-card table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 9.8px;
+  }
+  .specs-card th, .specs-card td {
+    padding: 4.5px 3.5px;
+    text-align: right;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .specs-card th:first-child, .specs-card td:first-child {
+    text-align: left;
+    font-family: var(--sans);
+    font-weight: 600;
+  }
+  .specs-card th {
+    color: var(--muted);
+    font-weight: 550;
+    font-family: var(--sans);
+  }
+  .spec-notes {
+    margin-top: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .spec-note-row {
+    font-size: 10.2px;
+    line-height: 1.35;
+    color: #b7c0d4;
+    padding-left: 8px;
+    border-left: 2.5px solid #67b0ff;
+  }
+  .spec-disclaimer {
+    margin-top: 8px;
+    font-size: 9.5px;
+    color: #7c869a;
+    line-height: 1.35;
+  }
+
+  .mobile-toggle { display: none; }
+
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 286px;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+      box-shadow: 12px 0 40px rgba(0,0,0,0.6);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .mobile-toggle { display: inline-flex; }
+    .hint-chip { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <h1>
+        <span>Spherical Keycap 3D</span>
+        <span class="badge">vs KSA</span>
+      </h1>
+      <p>Select up to 5 spherical profiles. Tag colors show typical retail availability.</p>
+    </div>
+
+    <div class="quick-row">
+      <button class="quick-btn" id="btn-preset-tall">Tall 4</button>
+      <button class="quick-btn" id="btn-preset-common">Most Common</button>
+      <button class="quick-btn" id="btn-preset-keychron">KSA/OSA</button>
+      <button class="quick-btn" id="btn-preset-reset">Reset</button>
+    </div>
+
+    <div class="profile-list" id="profile-list"></div>
+
+    <div class="sidebar-controls">
+      <div>
+        <div class="ctrl-line">
+          <span>Case Typing Angle</span>
+          <strong id="angle-val">5.2° (Q12 Max)</strong>
+        </div>
+        <input type="range" id="tilt-slider" min="0" max="8" step="0.2" value="5.2" />
+      </div>
+
+      <div>
+        <div class="ctrl-line" style="margin-bottom:4px;">
+          <span>Focus / Highlight Row</span>
+          <strong id="row-val">R3 Home (ASDF)</strong>
+        </div>
+        <div class="pill-group" style="width:100%; justify-content:space-between;" id="row-buttons">
+          <button class="seg-btn" style="flex:1;padding:4px 0;font-size:10px;" data-row="0">F</button>
+          <button class="seg-btn" style="flex:1;padding:4px 0;font-size:10px;" data-row="1">1</button>
+          <button class="seg-btn" style="flex:1;padding:4px 0;font-size:10px;" data-row="2">Q</button>
+          <button class="seg-btn active" style="flex:1;padding:4px 0;font-size:10px;" data-row="3">A</button>
+          <button class="seg-btn" style="flex:1;padding:4px 0;font-size:10px;" data-row="4">Z</button>
+          <button class="seg-btn" style="flex:1;padding:4px 0;font-size:10px;" data-row="5">Spc</button>
+        </div>
+      </div>
+
+      <div class="toggle-grid">
+        <button class="toggle-btn" id="btn-cutaway">Cross-Section</button>
+        <button class="toggle-btn active" id="btn-spacebar">Convex Space</button>
+        <button class="toggle-btn topo-on" id="btn-topo">Topo Depth</button>
+        <button class="toggle-btn grid-on" id="btn-grid">Distorted Grid</button>
+        <button class="toggle-btn active" id="btn-guides">mm Guides</button>
+        <button class="toggle-btn" id="btn-ortho">Ortho Proj.</button>
+      </div>
+
+      <div class="warp-wrap" id="warp-wrap">
+        <div class="ctrl-line">
+          <span>Grid Lens Warp (Top View)</span>
+          <strong id="warp-val">45%</strong>
+        </div>
+        <input type="range" id="warp-slider" min="0" max="100" step="5" value="45" />
+      </div>
+
+      <div class="q12-note">
+        <strong>Availability tags:</strong>
+        <span style="color:#6fe3ba;">COMMON</span> (Amazon/AliExpress) ·
+        <span style="color:#fcd36e;">DIRECT</span> (brand store) ·
+        <span style="color:#f792a0;">NICHE</span> (specialty/GB)
+      </div>
+    </div>
+  </aside>
+
+  <main class="viewport">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="hud-canvas"></canvas>
+
+    <div class="top-bar">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button class="pill-group seg-btn mobile-toggle" id="btn-menu" style="padding:7px 11px; color:#fff;">Profiles</button>
+        <div class="pill-group" id="mode-buttons">
+          <button class="seg-btn active" data-mode="side-by-side">Side-by-Side</button>
+          <button class="seg-btn" data-mode="overlay">Overlay (Ghost)</button>
+          <button class="seg-btn" data-mode="single">Single Key</button>
+          <button class="seg-btn" data-mode="split">X-Section Split</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px; align-items:center;">
+        <div class="pill-group" id="split-controls" style="display:none;">
+          <button class="seg-btn active" id="btn-split-overlay">Overlay</button>
+          <button class="seg-btn" id="btn-split-tilt">Board Tilt</button>
+        </div>
+        <div class="pill-group">
+          <button class="seg-btn" id="btn-specs">Specs &amp; Market</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="specs-card" id="specs-card">
+      <h2>
+        <span>Selected Profiles — Specs &amp; Availability</span>
+        <span style="font-size:9.5px;color:var(--muted);font-weight:500;">mm / deg</span>
+      </h2>
+      <div id="specs-body"></div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="hint-chip" id="hint-chip">Drag: Orbit &nbsp;·&nbsp; Scroll: Zoom &nbsp;·&nbsp; Shift+Drag: Pan</div>
+      <div class="pill-group" id="cam-buttons">
+        <button class="seg-btn active" data-cam="hero">3/4 Hero</button>
+        <button class="seg-btn" data-cam="side">Side Profile</button>
+        <button class="seg-btn" data-cam="front">Front</button>
+        <button class="seg-btn" data-cam="top">Top Dish</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. KEYCAP PROFILE DEFINITIONS (real-world MX spherical dimensions in mm)
+  // =========================================================================
+  const ROW_PITCH = 19.05;
+  const ROW_LABELS = ['F', '1', 'Q', 'A', 'Z', 'Spc'];
+  const ROW_NAMES = ['F-Row', 'Number Row', 'QWERTY (Top)', 'Home Row (ASDF)', 'ZXC / Shift', 'Bottom / Space'];
+  const GLOBAL_MAX_DISH = 1.9; // fixed depth color scale across ALL profiles
+
+  const PROFILES = [
+    {
+      id: 'ksa', name: 'KSA', maker: 'Keychron', group: 'tall', badge: 'DIRECT', availClass: 'direct',
+      market: 'Keychron direct / select Amazon',
+      sculptLabel: '1-1-2-3-4-4',
+      color: [0.38, 0.68, 0.98], hex: '#61adfa',
+      heights: [16.2, 16.2, 14.2, 12.6, 13.8, 13.8],
+      angles:  [12, 12, 6, 0, -5, -5],
+      topW: 12.3, topD: 12.1, baseW: 18.2, baseD: 18.2,
+      topRadius: 3.3, baseRadius: 1.4, bevel: 0.9,
+      dishDepth: 0.95, dishPow: 2.0, wallBulge: 0.25, wallThick: 1.6, topZOff: -0.35,
+      shininess: 22, spec: 0.18,
+      note: 'Stock on Q12 Max. High SA-like height with a smaller, rounder-edge top face and flatter lip (thick 1.6 mm PBT). Sold mostly direct by Keychron.'
+    },
+    {
+      id: 'sa', name: 'SA', maker: 'SP / Domikey / Maxkey', group: 'tall', badge: 'COMMON', availClass: 'common',
+      market: 'Amazon, AliExpress, SP, Domikey',
+      sculptLabel: '1-1-2-3-4-3',
+      color: [0.96, 0.56, 0.30], hex: '#f58f4d',
+      heights: [16.5, 16.5, 14.5, 12.5, 14.5, 12.5],
+      angles:  [13, 13, 7, 0, -7, 0],
+      topW: 13.3, topD: 13.1, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.8, baseRadius: 1.3, bevel: 0.85,
+      dishDepth: 1.32, dishPow: 2.0, wallBulge: 0.15, wallThick: 1.5, topZOff: -0.3,
+      shininess: 68, spec: 0.36,
+      note: 'Widely listed on Amazon/AliExpress, though cheap listings are often AFSA or shorter clones. True SP/Maxkey/Domikey SA matches KSA peak height with a deeper bowl.'
+    },
+    {
+      id: 'mt3', name: 'MT3', maker: 'Drop + Matt3o', group: 'tall', badge: 'DIRECT', availClass: 'direct',
+      market: 'Drop exclusive (in-stock)',
+      sculptLabel: '0-1-2-3-4-5',
+      color: [0.30, 0.84, 0.65], hex: '#4dd6a6',
+      heights: [16.8, 16.0, 14.2, 13.0, 13.8, 12.6],
+      angles:  [15, 10, 2, -7, -10, -2],
+      topW: 11.8, topD: 11.6, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.0, baseRadius: 1.3, bevel: 0.6,
+      dishDepth: 1.85, dishPow: 2.2, wallBulge: -0.25, wallThick: 1.5, topZOff: -0.2,
+      shininess: 18, spec: 0.14,
+      note: 'Deepest fingertip dish & sharpest corners. Regularly stocked on Drop (rare on general AliExpress/Amazon except Drop resellers).'
+    },
+    {
+      id: 'sal', name: 'SAL', maker: 'Akko SA-Like', group: 'tall', badge: 'DIRECT', availClass: 'direct',
+      market: 'Akko direct / Amazon / AliExpress',
+      sculptLabel: '1-1-2-3-3-3',
+      color: [0.85, 0.45, 0.90], hex: '#d973e6',
+      heights: [14.0, 14.0, 13.1, 12.7, 12.7, 12.7],
+      angles:  [8, 8, 3, 0, 0, 0],
+      topW: 12.9, topD: 12.7, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.9, baseRadius: 1.4, bevel: 0.8,
+      dishDepth: 1.05, dishPow: 2.0, wallBulge: 0.2, wallThick: 1.5, topZOff: -0.2,
+      shininess: 48, spec: 0.28,
+      note: 'Smaller Akko catalog. Shorter than KSA/SA (~2.5 mm lower top row) with leveled bottom rows.'
+    },
+    {
+      id: 'kat', name: 'KAT', maker: 'Keyreative', group: 'mid', badge: 'NICHE', availClass: 'niche',
+      market: 'Specialty vendors / GB extras',
+      sculptLabel: '1-1-2-3-4-5',
+      color: [0.98, 0.78, 0.29], hex: '#fac74a',
+      heights: [13.5, 13.5, 11.2, 10.0, 10.8, 9.8],
+      angles:  [11, 11, 5, 0, -6, -1],
+      topW: 13.4, topD: 13.2, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.7, baseRadius: 1.4, bevel: 0.95,
+      dishDepth: 0.92, dishPow: 2.0, wallBulge: 0.22, wallThick: 1.65, topZOff: -0.25,
+      shininess: 30, spec: 0.22,
+      note: 'Less common on Amazon/AliExpress; mainly sold via specialty mechanical keyboard vendors. Streamlined mid-high PBT feel.'
+    },
+    {
+      id: 'osa', name: 'OSA', maker: 'Keychron', group: 'mid', badge: 'DIRECT', availClass: 'direct',
+      market: 'Keychron direct / select Amazon',
+      sculptLabel: '4-4-3-2-1-1',
+      color: [0.96, 0.41, 0.49], hex: '#f5697d',
+      heights: [11.5, 11.5, 10.2, 9.2, 10.1, 10.1],
+      angles:  [10, 10, 5, 0, -4, -4],
+      topW: 13.3, topD: 13.1, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.8, baseRadius: 1.4, bevel: 0.85,
+      dishDepth: 0.75, dishPow: 1.95, wallBulge: 0.18, wallThick: 1.45, topZOff: -0.25,
+      shininess: 22, spec: 0.18,
+      note: 'Keychron\'s lower OEM-height sibling to KSA (~3.4–4.7 mm shorter). Mostly sold by Keychron; note Artifact/OneCap "OSA" sets are cylindrical.'
+    },
+    {
+      id: 'asa', name: 'ASA', maker: 'Akko', group: 'mid', badge: 'COMMON', availClass: 'common',
+      market: 'Amazon, AliExpress, Akko (huge)',
+      sculptLabel: '4-4-3-2-1-1',
+      color: [0.46, 0.86, 0.92], hex: '#75dbeb',
+      heights: [11.9, 11.9, 10.35, 9.65, 10.65, 10.65],
+      angles:  [9, 9, 4, 0, -4, -4],
+      topW: 13.1, topD: 12.9, baseW: 18.2, baseD: 18.2,
+      topRadius: 3.1, baseRadius: 1.4, bevel: 0.95,
+      dishDepth: 0.85, dishPow: 2.0, wallBulge: 0.28, wallThick: 1.5, topZOff: -0.2,
+      shininess: 24, spec: 0.19,
+      note: 'One of the MOST common sculpted spherical profiles on Amazon & AliExpress. Affordable thick PBT with easy transition from KSA.'
+    },
+    {
+      id: 'mda', name: 'MDA', maker: 'MelGeek / Akko / Clones', group: 'mid', badge: 'COMMON', availClass: 'common',
+      market: 'Amazon, AliExpress (huge)',
+      sculptLabel: '1-1-2-3-4-4',
+      color: [0.68, 0.85, 0.38], hex: '#add961',
+      heights: [11.7, 11.7, 9.6, 8.6, 9.4, 9.4],
+      angles:  [8, 8, 3, -1, -4, -4],
+      topW: 14.1, topD: 13.8, baseW: 18.2, baseD: 18.2,
+      topRadius: 3.2, baseRadius: 1.4, bevel: 1.0,
+      dishDepth: 0.68, dishPow: 1.9, wallBulge: 0.32, wallThick: 1.5, topZOff: -0.15,
+      shininess: 20, spec: 0.16,
+      note: 'Very common budget dye-sub PBT option on Amazon & AliExpress. Extra-wide fingertip landing zone with gentle sculpt.'
+    },
+    {
+      id: 'mtnu', name: 'MTNU', maker: 'GMK + Matt3o', group: 'low', badge: 'NICHE', availClass: 'niche',
+      market: 'NovelKeys, KBDfans, MK.com',
+      sculptLabel: '1-1-2-3-4-4',
+      color: [0.67, 0.62, 0.99], hex: '#ab9efc',
+      heights: [10.4, 10.4, 9.0, 8.3, 9.1, 9.1],
+      angles:  [7, 7, 1, -4, -6, -6],
+      topW: 13.0, topD: 12.8, baseW: 18.2, baseD: 18.2,
+      topRadius: 3.8, baseRadius: 1.4, bevel: 1.05,
+      dishDepth: 0.95, dishPow: 2.1, wallBulge: 0.35, wallThick: 1.5, topZOff: -0.18,
+      shininess: 24, spec: 0.2,
+      note: 'Premium GMK 1.5 mm PBT spherical at Cherry height (~$90–$160). Growing specialty vendor catalog; not a typical Amazon/AliExpress staple.'
+    },
+    {
+      id: 'dss', name: 'DSS', maker: 'Signature Plastics', group: 'low', badge: 'NICHE', availClass: 'niche',
+      market: 'Signature Plastics / specialty',
+      sculptLabel: '1-1-2-3-4-4',
+      color: [0.92, 0.72, 0.56], hex: '#ebb88f',
+      heights: [11.2, 11.2, 9.5, 8.4, 9.8, 9.8],
+      angles:  [10, 10, 4, 0, -5, -5],
+      topW: 12.6, topD: 12.4, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.3, baseRadius: 1.3, bevel: 0.65,
+      dishDepth: 0.82, dishPow: 2.0, wallBulge: 0.0, wallThick: 1.3, topZOff: -0.25,
+      shininess: 16, spec: 0.12,
+      note: 'Small specialty selection directly from Signature Plastics. Crisp lower spherical with thinner textured ABS walls.'
+    },
+    {
+      id: 'dsa', name: 'DSA', maker: 'Signature Plastics / Clones', group: 'low', badge: 'COMMON', availClass: 'common',
+      market: 'Amazon, AliExpress, SP',
+      sculptLabel: 'Uniform',
+      color: [0.64, 0.69, 0.78], hex: '#a3b0c7',
+      heights: [7.6, 7.6, 7.6, 7.6, 7.6, 7.6],
+      angles:  [0, 0, 0, 0, 0, 0],
+      topW: 12.6, topD: 12.6, baseW: 18.2, baseD: 18.2,
+      topRadius: 2.6, baseRadius: 1.3, bevel: 0.75,
+      dishDepth: 0.55, dishPow: 2.0, wallBulge: 0.1, wallThick: 1.35, topZOff: 0.0,
+      shininess: 18, spec: 0.15,
+      note: 'Common uniform low spherical profile (alongside XDA/MOA on Amazon & AliExpress). Useful flat shallow baseline reference.'
+    }
+  ];
+
+  // =========================================================================
+  // 2. APPLICATION STATE
+  // =========================================================================
+  const state = {
+    selectedIds: ['ksa', 'sa', 'mt3', 'osa'],
+    mode: 'side-by-side', // 'side-by-side' | 'overlay' | 'single' | 'split'
+    tiltDeg: 5.2,         // Keychron Q12 Max exact typing angle
+    focusRow: 3,          // R3 Home row (ASDF)
+    cutaway: false,
+    convexSpace: true,
+    showTopo: false,
+    showGrid: false,
+    gridWarp: 0.45,       // 0..1 radial well warp for top-view depth readability
+    showGuides: true,
+    ortho: false,
+    activeCam: 'hero',
+    splitOverlay: true,
+    splitUseTilt: false,
+    cam: { yaw: 0.68, pitch: 0.40, dist: 195, tx: 0, ty: 10, tz: 0 },
+    targetCam: { yaw: 0.68, pitch: 0.40, dist: 195, tx: 0, ty: 10, tz: 0 },
+    dragging: false,
+    panning: false,
+    lastX: 0, lastY: 0,
+    mouseX: -1, mouseY: -1,
+    specsOpen: false
+  };
+
+  function getSelectedProfiles() {
+    return state.selectedIds.map(id => PROFILES.find(p => p.id === id)).filter(Boolean);
+  }
+
+  // =========================================================================
+  // 3. 4x4 MATRIX MATH
+  // =========================================================================
+  const M4 = {
+    identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+    mul(a, b) {
+      const o = new Float32Array(16);
+      for (let c = 0; c < 4; c++) {
+        for (let r = 0; r < 4; r++) {
+          o[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
+        }
+      }
+      return o;
+    },
+    translate(x, y, z) { const m = M4.identity(); m[12]=x; m[13]=y; m[14]=z; return m; },
+    scale(x, y, z) { const m = M4.identity(); m[0]=x; m[5]=y; m[10]=z; return m; },
+    rotX(rad) {
+      const c = Math.cos(rad), s = Math.sin(rad);
+      const m = M4.identity();
+      m[5]=c; m[6]=s; m[9]=-s; m[10]=c;
+      return m;
+    },
+    perspective(fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+      return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+    },
+    ortho(left, right, bottom, top, near, far) {
+      const lr = 1/(left-right), bt = 1/(bottom-top), nf = 1/(near-far);
+      return new Float32Array([-2*lr,0,0,0, 0,-2*bt,0,0, 0,0,2*nf,0, (left+right)*lr,(top+bottom)*bt,(far+near)*nf,1]);
+    },
+    lookAt(eye, target, up) {
+      let zx=eye[0]-target[0], zy=eye[1]-target[1], zz=eye[2]-target[2];
+      let zl = Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+      let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+      let xl = Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+      const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+      return new Float32Array([
+        xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+        -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+        -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+        -(zx*eye[0]+zy*eye[1]+zz*eye[2]),
+        1
+      ]);
+    },
+    transformVec4(m, v) {
+      return [
+        m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12]*v[3],
+        m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13]*v[3],
+        m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]*v[3],
+        m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]*v[3]
+      ];
+    },
+    normalMat3(m) {
+      const a00=m[0], a01=m[1], a02=m[2], a10=m[4], a11=m[5], a12=m[6], a20=m[8], a21=m[9], a22=m[10];
+      const b01=a22*a11-a12*a21, b11=-a22*a10+a12*a20, b21=a21*a10-a11*a20;
+      const inv = 1 / (a00*b01 + a01*b11 + a02*b21 || 1);
+      return new Float32Array([
+        b01*inv, (-a22*a01+a02*a21)*inv, (a12*a01-a02*a11)*inv,
+        b11*inv, (a22*a00-a02*a20)*inv,  (-a12*a00+a02*a10)*inv,
+        b21*inv, (-a21*a00+a01*a20)*inv, (a11*a00-a01*a10)*inv
+      ]);
+    }
+  };
+
+  // =========================================================================
+  // 4. WEBGL SETUP & SHADERS (Surface + Topographical Shader + Warped Grid)
+  // =========================================================================
+  const glCanvas = document.getElementById('gl-canvas');
+  const hudCanvas = document.getElementById('hud-canvas');
+  const gl = glCanvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
+  const ctx = hudCanvas.getContext('2d');
+
+  if (!gl) {
+    document.body.innerHTML = '<div style="padding:2rem;color:#fff;font-family:sans-serif">WebGL is required for the 3D keycap comparator.</div>';
+    return;
+  }
+
+  const hasDeriv = !!gl.getExtension('OES_standard_derivatives');
+
+  const VS_SURF = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aMeta; // x = dishDrop (mm, + = concave down, - = convex up), y = isTopFace (0..1)
+    uniform mat4 uModel;
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    uniform mat3 uNormMat;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    varying vec2 vMeta;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = normalize(uNormMat * aNorm);
+      vMeta = aMeta;
+      gl_Position = uProj * uView * wp;
+    }
+  `;
+
+  const FS_SURF = `
+    ${hasDeriv ? '#extension GL_OES_standard_derivatives : enable' : ''}
+    precision mediump float;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    varying vec2 vMeta;
+    uniform vec3 uColor;
+    uniform float uAlpha;
+    uniform float uShininess;
+    uniform float uSpec;
+    uniform vec3 uEye;
+    uniform float uEmissive;
+    uniform float uTopoOn;
+    uniform float uMaxTopo;
+
+    vec3 topoRamp(float dNorm) {
+      // Hypsometric elevation palette: 0 (rim) warm pale -> deep teal -> indigo -> deep violet
+      float t = clamp(dNorm, 0.0, 1.0);
+      vec3 c0 = vec3(0.95, 0.88, 0.68); // rim crest
+      vec3 c1 = vec3(0.32, 0.82, 0.72); // shallow 0.45mm
+      vec3 c2 = vec3(0.18, 0.56, 0.88); // mid 1.0mm
+      vec3 c3 = vec3(0.36, 0.24, 0.72); // deep 1.5mm
+      vec3 c4 = vec3(0.72, 0.16, 0.58); // MT3 deepest 1.9mm
+      if (t < 0.25) return mix(c0, c1, t / 0.25);
+      if (t < 0.52) return mix(c1, c2, (t - 0.25) / 0.27);
+      if (t < 0.78) return mix(c2, c3, (t - 0.52) / 0.26);
+      return mix(c3, c4, (t - 0.78) / 0.22);
+    }
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uEye - vWorldPos);
+      vec3 L1 = normalize(vec3(0.52, 0.80, 0.60));
+      vec3 L2 = normalize(vec3(-0.70, 0.45, -0.35));
+      vec3 L3 = normalize(vec3(0.10, 0.55, -0.88));
+
+      float diff1 = max(dot(N, L1), 0.0);
+      float diff2 = max(dot(N, L2), 0.0);
+      float rim   = pow(1.0 - max(dot(N, V), 0.0), 3.0) * max(0.35, dot(N, L3) * 0.6 + 0.4);
+      vec3 H1 = normalize(L1 + V);
+      float spec1 = pow(max(dot(N, H1), 0.0), uShininess) * uSpec;
+
+      vec3 baseCol = uColor;
+      float extraEm = uEmissive;
+
+      if (uTopoOn > 0.5 && vMeta.y > 0.15) {
+        float depthVal = vMeta.x;
+        float dNorm = abs(depthVal) / uMaxTopo;
+        vec3 bandCol = topoRamp(dNorm);
+        // Subtle convex amber shift for thumb spacebar
+        if (depthVal < -0.02) {
+          bandCol = mix(vec3(0.95, 0.82, 0.48), vec3(0.98, 0.48, 0.28), clamp(-depthVal / 1.5, 0.0, 1.0));
+        }
+
+        // Crisp iso-elevation contour lines every 0.20 mm (major every 0.60 mm)
+        float minorStep = depthVal / 0.20;
+        float majorStep = depthVal / 0.60;
+        float distMin = abs(fract(minorStep + 0.5) - 0.5);
+        float distMaj = abs(fract(majorStep + 0.5) - 0.5);
+        ${hasDeriv ? `
+          float fwMin = max(fwidth(minorStep), 0.008);
+          float fwMaj = max(fwidth(majorStep), 0.004);
+          float lineMin = 1.0 - smoothstep(fwMin * 0.65, fwMin * 1.45, distMin);
+          float lineMaj = 1.0 - smoothstep(fwMaj * 0.85, fwMaj * 1.9, distMaj);
+        ` : `
+          float lineMin = 1.0 - smoothstep(0.035, 0.08, distMin);
+          float lineMaj = 1.0 - smoothstep(0.025, 0.06, distMaj);
+        `}
+        float topoMix = clamp(vMeta.y, 0.0, 1.0);
+        baseCol = mix(baseCol, bandCol, topoMix * 0.9);
+        baseCol = mix(baseCol, vec3(0.08, 0.10, 0.14), lineMin * topoMix * 0.62);
+        baseCol = mix(baseCol, vec3(1.0, 1.0, 1.0), lineMaj * topoMix * 0.92);
+        extraEm += topoMix * 0.18;
+      }
+
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 amb = mix(vec3(0.14, 0.16, 0.21), vec3(0.36, 0.39, 0.46), hemi);
+      vec3 lit = baseCol * (amb + diff1 * vec3(0.95, 0.93, 0.90) * 0.72 + diff2 * vec3(0.58, 0.68, 0.88) * 0.34);
+      lit += vec3(1.0, 0.99, 0.97) * spec1;
+      lit += mix(baseCol, vec3(1.0), 0.45) * rim * 0.35;
+      lit += baseCol * extraEm;
+
+      gl_FragColor = vec4(clamp(lit, 0.0, 1.0), uAlpha);
+    }
+  `;
+
+  // Dedicated warped grid shader (instant 60fps lens warp slider!)
+  const VS_GRID = `
+    attribute vec3 aPos;    // true 3D top surface point (+tiny offset along Y)
+    attribute vec2 aDir;    // radial vector from dish center (x, z - topZOff)
+    attribute float aDepth; // dishDrop in mm (+ concave, - convex)
+    uniform mat4 uModel;
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    uniform float uWarp;
+    uniform float uMaxTopo;
+    varying float vDepth;
+    void main() {
+      // Radial lens pull toward dish center proportional to absolute depth
+      float factor = clamp(uWarp * 0.42 * (aDepth / uMaxTopo), -0.42, 0.48);
+      vec3 warped = vec3(
+        aPos.x - aDir.x * factor,
+        aPos.y + 0.09,
+        aPos.z - aDir.y * factor
+      );
+      vDepth = aDepth;
+      gl_Position = uProj * uView * uModel * vec4(warped, 1.0);
+    }
+  `;
+
+  const FS_GRID = `
+    precision mediump float;
+    varying float vDepth;
+    uniform float uAlpha;
+    uniform float uMaxTopo;
+    void main() {
+      float t = clamp(abs(vDepth) / uMaxTopo, 0.0, 1.0);
+      vec3 col = vDepth < -0.02
+        ? mix(vec3(1.0, 0.90, 0.55), vec3(1.0, 0.48, 0.25), clamp(-vDepth / 1.4, 0.0, 1.0))
+        : mix(vec3(0.98, 0.88, 0.52), vec3(0.32, 0.95, 0.88), t);
+      gl_FragColor = vec4(col, uAlpha);
+    }
+  `;
+
+  function makeProgram(vsSrc, fsSrc) {
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    return p;
+  }
+
+  const progSurf = makeProgram(VS_SURF, FS_SURF);
+  const sLoc = {
+    aPos: gl.getAttribLocation(progSurf, 'aPos'),
+    aNorm: gl.getAttribLocation(progSurf, 'aNorm'),
+    aMeta: gl.getAttribLocation(progSurf, 'aMeta'),
+    uModel: gl.getUniformLocation(progSurf, 'uModel'),
+    uView: gl.getUniformLocation(progSurf, 'uView'),
+    uProj: gl.getUniformLocation(progSurf, 'uProj'),
+    uNormMat: gl.getUniformLocation(progSurf, 'uNormMat'),
+    uColor: gl.getUniformLocation(progSurf, 'uColor'),
+    uAlpha: gl.getUniformLocation(progSurf, 'uAlpha'),
+    uShininess: gl.getUniformLocation(progSurf, 'uShininess'),
+    uSpec: gl.getUniformLocation(progSurf, 'uSpec'),
+    uEye: gl.getUniformLocation(progSurf, 'uEye'),
+    uEmissive: gl.getUniformLocation(progSurf, 'uEmissive'),
+    uTopoOn: gl.getUniformLocation(progSurf, 'uTopoOn'),
+    uMaxTopo: gl.getUniformLocation(progSurf, 'uMaxTopo'),
+  };
+
+  const progGrid = makeProgram(VS_GRID, FS_GRID);
+  const gLoc = {
+    aPos: gl.getAttribLocation(progGrid, 'aPos'),
+    aDir: gl.getAttribLocation(progGrid, 'aDir'),
+    aDepth: gl.getAttribLocation(progGrid, 'aDepth'),
+    uModel: gl.getUniformLocation(progGrid, 'uModel'),
+    uView: gl.getUniformLocation(progGrid, 'uView'),
+    uProj: gl.getUniformLocation(progGrid, 'uProj'),
+    uWarp: gl.getUniformLocation(progGrid, 'uWarp'),
+    uMaxTopo: gl.getUniformLocation(progGrid, 'uMaxTopo'),
+    uAlpha: gl.getUniformLocation(progGrid, 'uAlpha'),
+  };
+
+  gl.enable(gl.DEPTH_TEST);
+
+  // =========================================================================
+  // 5. PARAMETRIC KEYCAP GEOMETRY + WATERTIGHT CUTAWAY + GRID BUILDER
+  // =========================================================================
+  function roundedRectSDF(px, pz, halfW, halfD, radius) {
+    const r = Math.min(radius, halfW * 0.92, halfD * 0.92);
+    const ix = halfW - r, iz = halfD - r;
+    const dx = Math.abs(px) - ix, dz = Math.abs(pz) - iz;
+    return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - r;
+  }
+
+  function roundedRectPoint(angle, halfW, halfD, radius) {
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    let lo = 0, hi = Math.hypot(halfW, halfD) * 1.1;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (roundedRectSDF(dx * mid, dz * mid, halfW, halfD, radius) > 0) hi = mid;
+      else lo = mid;
+    }
+    const d = (lo + hi) * 0.5;
+    return [dx * d, dz * d];
+  }
+
+  // Returns { y, drop } where drop is positive for concave depression, negative for convex crest
+  function evalTopSurface(px, pz, p, height, angleRad, isConvex) {
+    const zOff = isConvex ? 0 : p.topZOff;
+    const hw = p.topW * 0.5, hd = p.topD * 0.5;
+    const dzLocal = pz - zOff;
+    const nx = px / (hw || 1);
+    const nz = dzLocal / (hd || 1);
+    const baseY = height - dzLocal * Math.sin(angleRad);
+
+    let drop = 0;
+    if (isConvex) {
+      const arc = Math.max(0, 1 - nz * nz);
+      drop = -(arc * 1.45 - nx * nx * 0.08);
+    } else {
+      const r2 = nx * nx + nz * nz;
+      const normR = Math.min(1.0, Math.sqrt(r2 * 0.92));
+      const d1 = p.dishDepth * Math.pow(Math.max(0, 1 - normR * normR), p.dishPow * 0.55);
+      const d2 = p.dishDepth * Math.max(0, 1 - Math.pow(Math.min(1, Math.hypot(nx, nz)), p.dishPow));
+      drop = d2 * 0.72 + d1 * 0.28;
+    }
+    return { y: baseY - drop, drop };
+  }
+
+  function buildMeshBuffers(positions, normals, meta, indices) {
+    const vboPos = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vboPos);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+    const vboNorm = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+    const vboMeta = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vboMeta);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(meta), gl.STATIC_DRAW);
+
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+    return { vboPos, vboNorm, vboMeta, ibo, count: indices.length };
+  }
+
+  function computeSmoothNormals(positions, indices) {
+    const norms = new Float32Array(positions.length);
+    for (let i = 0; i < indices.length; i += 3) {
+      const i0=indices[i]*3, i1=indices[i+1]*3, i2=indices[i+2]*3;
+      const ax=positions[i1]-positions[i0], ay=positions[i1+1]-positions[i0+1], az=positions[i1+2]-positions[i0+2];
+      const bx=positions[i2]-positions[i0], by=positions[i2+1]-positions[i0+1], bz=positions[i2+2]-positions[i0+2];
+      const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+      norms[i0]+=nx; norms[i0+1]+=ny; norms[i0+2]+=nz;
+      norms[i1]+=nx; norms[i1+1]+=ny; norms[i1+2]+=nz;
+      norms[i2]+=nx; norms[i2+1]+=ny; norms[i2+2]+=nz;
+    }
+    for (let i = 0; i < norms.length; i += 3) {
+      const len = Math.hypot(norms[i], norms[i+1], norms[i+2]) || 1;
+      norms[i]/=len; norms[i+1]/=len; norms[i+2]/=len;
+    }
+    return norms;
+  }
+
+  // Clean miter-clamped inward offset polyline for closed/open 2D loop in (u, y)
+  function offsetProfileInward(seamPts, thick) {
+    const n = seamPts.length;
+    const segNorms = [];
+    for (let i = 0; i < n - 1; i++) {
+      const du = seamPts[i+1][0] - seamPts[i][0];
+      const dy = seamPts[i+1][1] - seamPts[i][1];
+      const len = Math.hypot(du, dy) || 1;
+      // Clockwise (left-up, top-right, right-down) inward normal = (+dy, -du)
+      segNorms.push([dy / len, -du / len]);
+    }
+    const inner = [];
+    for (let i = 0; i < n; i++) {
+      let nu, ny, scale = thick;
+      if (i === 0) {
+        // Clamp bottom back/left edge strictly horizontal at y=0
+        inner.push([seamPts[0][0] + thick, 0]);
+        continue;
+      } else if (i === n - 1) {
+        // Clamp bottom front/right edge strictly horizontal at y=0
+        inner.push([seamPts[n-1][0] - thick, 0]);
+        continue;
+      } else {
+        const n0 = segNorms[i-1], n1 = segNorms[i];
+        let bx = n0[0] + n1[0], by = n0[1] + n1[1];
+        const bl = Math.hypot(bx, by) || 1;
+        bx /= bl; by /= bl;
+        const denom = Math.max(0.62, bx * n0[0] + by * n0[1]);
+        scale = Math.min(thick * 1.35, thick / denom);
+        nu = bx; ny = by;
+      }
+      const iu = seamPts[i][0] + nu * scale;
+      const iy = Math.max(0, seamPts[i][1] + ny * scale);
+      inner.push([iu, iy]);
+    }
+    // Keep inner polyline non-crossing near bottom
+    return inner;
+  }
+
+  // Exact sagittal (x=0, back->front) or coronal (z=zOff, left->right) profile curve for 2D Split CAD View
+  function sampleAxisSlice(p, rowIdx, isConvex, axis) {
+    const h = p.heights[rowIdx];
+    const ang = (isConvex ? 0 : p.angles[rowIdx]) * Math.PI / 180;
+    const zOff = isConvex ? 0 : p.topZOff;
+    const halfBW = p.baseW * 0.5, halfBD = p.baseD * 0.5;
+    const halfTW = p.topW * 0.5, halfTD = p.topD * 0.5;
+    const bevel = Math.min(p.bevel, halfTW * 0.25);
+
+    const pts = [];
+    const wallSteps = 8;
+    const bevSteps = 4;
+    const topSteps = 28;
+
+    if (axis === 'side') {
+      // Back wall bottom -> top
+      for (let r = 0; r <= wallSteps; r++) {
+        const t = r / wallSteps;
+        const bulge = Math.sin(t * Math.PI) * p.wallBulge;
+        const hd = halfBD * (1 - t) + (halfTD + bevel * 0.55) * t + bulge;
+        const cz = zOff * t;
+        const z = -hd + cz;
+        const rimZ = -halfTD + cz;
+        const rimY = evalTopSurface(0, rimZ, p, h, ang, isConvex).y - bevel * 0.38;
+        pts.push([z, Math.max(0, rimY * t)]);
+      }
+      // Back bevel
+      for (let b = 1; b <= bevSteps; b++) {
+        const aB = (b / bevSteps) * (Math.PI * 0.5);
+        const out = Math.cos(aB) * bevel * 0.55;
+        const down = (1 - Math.sin(aB)) * bevel * 0.38;
+        const z = -(halfTD + out) + zOff;
+        const y = evalTopSurface(0, -halfTD + zOff, p, h, ang, isConvex).y - down;
+        pts.push([z, y]);
+      }
+      // Top surface back -> front
+      for (let i = 1; i < topSteps; i++) {
+        const u = i / topSteps;
+        const z = (-halfTD) * (1 - u) + halfTD * u + zOff;
+        pts.push([z, evalTopSurface(0, z, p, h, ang, isConvex).y]);
+      }
+      // Front bevel
+      for (let b = bevSteps; b >= 1; b--) {
+        const aB = (b / bevSteps) * (Math.PI * 0.5);
+        const out = Math.cos(aB) * bevel * 0.55;
+        const down = (1 - Math.sin(aB)) * bevel * 0.38;
+        const z = (halfTD + out) + zOff;
+        const y = evalTopSurface(0, halfTD + zOff, p, h, ang, isConvex).y - down;
+        pts.push([z, y]);
+      }
+      // Front wall top -> bottom
+      for (let r = wallSteps; r >= 0; r--) {
+        const t = r / wallSteps;
+        const bulge = Math.sin(t * Math.PI) * p.wallBulge;
+        const hd = halfBD * (1 - t) + (halfTD + bevel * 0.55) * t + bulge;
+        const cz = zOff * t;
+        const z = hd + cz;
+        const rimZ = halfTD + cz;
+        const rimY = evalTopSurface(0, rimZ, p, h, ang, isConvex).y - bevel * 0.38;
+        pts.push([z, Math.max(0, rimY * t)]);
+      }
+    } else {
+      // Front / Coronal slice at z = zOff (left x<0 -> right x>0)
+      for (let r = 0; r <= wallSteps; r++) {
+        const t = r / wallSteps;
+        const bulge = Math.sin(t * Math.PI) * p.wallBulge;
+        const hw = halfBW * (1 - t) + (halfTW + bevel * 0.55) * t + bulge;
+        const x = -hw;
+        const rimY = evalTopSurface(-halfTW, zOff, p, h, ang, isConvex).y - bevel * 0.38;
+        pts.push([x, Math.max(0, rimY * t)]);
+      }
+      for (let b = 1; b <= bevSteps; b++) {
+        const aB = (b / bevSteps) * (Math.PI * 0.5);
+        const out = Math.cos(aB) * bevel * 0.55;
+        const down = (1 - Math.sin(aB)) * bevel * 0.38;
+        pts.push([-(halfTW + out), evalTopSurface(-halfTW, zOff, p, h, ang, isConvex).y - down]);
+      }
+      for (let i = 1; i < topSteps; i++) {
+        const u = i / topSteps;
+        const x = (-halfTW) * (1 - u) + halfTW * u;
+        pts.push([x, evalTopSurface(x, zOff, p, h, ang, isConvex).y]);
+      }
+      for (let b = bevSteps; b >= 1; b--) {
+        const aB = (b / bevSteps) * (Math.PI * 0.5);
+        const out = Math.cos(aB) * bevel * 0.55;
+        const down = (1 - Math.sin(aB)) * bevel * 0.38;
+        pts.push([halfTW + out, evalTopSurface(halfTW, zOff, p, h, ang, isConvex).y - down]);
+      }
+      for (let r = wallSteps; r >= 0; r--) {
+        const t = r / wallSteps;
+        const bulge = Math.sin(t * Math.PI) * p.wallBulge;
+        const hw = halfBW * (1 - t) + (halfTW + bevel * 0.55) * t + bulge;
+        const x = hw;
+        const rimY = evalTopSurface(halfTW, zOff, p, h, ang, isConvex).y - bevel * 0.38;
+        pts.push([x, Math.max(0, rimY * t)]);
+      }
+    }
+    return { outer: pts, inner: offsetProfileInward(pts, p.wallThick) };
+  }
+
+  function buildKeycapMesh(p, rowIdx, isConvex, cutaway) {
+    const h = p.heights[rowIdx];
+    const ang = (isConvex ? 0 : p.angles[rowIdx]) * Math.PI / 180;
+    const zOff = isConvex ? 0 : p.topZOff;
+    const halfBW = p.baseW * 0.5, halfBD = p.baseD * 0.5;
+    const halfTW = p.topW * 0.5, halfTD = p.topD * 0.5;
+
+    const wallRings = 8;
+    const bevSteps = 4;
+    const dishRings = 11;
+    const bevel = Math.min(p.bevel, halfTW * 0.25);
+
+    const startA = cutaway ? Math.PI * 0.5 : 0;
+    const endA   = cutaway ? Math.PI * 1.5 : Math.PI * 2;
+    const nSeg   = cutaway ? 24 : 48;
+    const cols   = nSeg + 1;
+
+    const allRings = []; // each vertex: [x, y, z, dishDrop, isTop]
+
+    // 1. Wall rings (isTop = 0)
+    for (let r = 0; r <= wallRings; r++) {
+      const t = r / wallRings;
+      const bulge = Math.sin(t * Math.PI) * p.wallBulge;
+      const hw = halfBW * (1 - t) + (halfTW + bevel * 0.55) * t + bulge;
+      const hd = halfBD * (1 - t) + (halfTD + bevel * 0.55) * t + bulge;
+      const cr = p.baseRadius * (1 - t) + (p.topRadius + bevel * 0.35) * t;
+      const cz = zOff * t;
+
+      const ring = [];
+      for (let i = 0; i <= nSeg; i++) {
+        const a = startA + (i / nSeg) * (endA - startA);
+        let [px, pz] = roundedRectPoint(a, hw, hd, cr);
+        if (cutaway && (i === 0 || i === nSeg)) px = 0;
+        const wz = pz + cz;
+        const ex = px * (halfTW / hw);
+        const ez = pz * (halfTD / hd) + cz;
+        const surf = evalTopSurface(ex, ez, p, h, ang, isConvex);
+        const rimY = surf.y - bevel * 0.38;
+        ring.push([px, Math.max(0, rimY * t), wz, 0, 0]);
+      }
+      allRings.push(ring);
+    }
+
+    // 2. Smooth rim bevel transition (isTop blends 0 -> 1 cleanly!)
+    for (let b = 1; b <= bevSteps; b++) {
+      const f = b / bevSteps;
+      const angB = f * (Math.PI * 0.5);
+      const outScale = Math.cos(angB) * bevel * 0.55;
+      const upDrop = (1 - Math.sin(angB)) * bevel * 0.38;
+      const hw = halfTW + outScale;
+      const hd = halfTD + outScale;
+      const cr = p.topRadius + outScale * 0.6;
+      const ring = [];
+      for (let i = 0; i <= nSeg; i++) {
+        const a = startA + (i / nSeg) * (endA - startA);
+        let [px, pz] = roundedRectPoint(a, hw, hd, cr);
+        if (cutaway && (i === 0 || i === nSeg)) px = 0;
+        const wz = pz + zOff;
+        const ex = px * Math.min(1, halfTW / hw);
+        const ez = pz * Math.min(1, halfTD / hd) + zOff;
+        const surf = evalTopSurface(ex, ez, p, h, ang, isConvex);
+        ring.push([px, surf.y - upDrop, wz, surf.drop, f * 0.9]);
+      }
+      allRings.push(ring);
+    }
+
+    // 3. Dish interior rings (isTop = 1)
+    for (let d = 1; d < dishRings; d++) {
+      const s = 1 - d / dishRings;
+      const hw = Math.max(0.08, halfTW * s);
+      const hd = Math.max(0.08, halfTD * s);
+      const cr = p.topRadius * s;
+      const ring = [];
+      for (let i = 0; i <= nSeg; i++) {
+        const a = startA + (i / nSeg) * (endA - startA);
+        let [px, pz] = roundedRectPoint(a, hw, hd, cr);
+        if (cutaway && (i === 0 || i === nSeg)) px = 0;
+        const wz = pz + zOff;
+        const surf = evalTopSurface(px, wz, p, h, ang, isConvex);
+        ring.push([px, surf.y, wz, surf.drop, 1.0]);
+      }
+      allRings.push(ring);
+    }
+
+    const positions = [], meta = [], indices = [];
+    for (let r = 0; r < allRings.length; r++) {
+      for (let i = 0; i < cols; i++) {
+        const v = allRings[r][i];
+        positions.push(v[0], v[1], v[2]);
+        meta.push(v[3], v[4]);
+      }
+    }
+    for (let r = 0; r < allRings.length - 1; r++) {
+      for (let i = 0; i < nSeg; i++) {
+        const a = r * cols + i, b = a + 1, c = (r + 1) * cols + i, d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const centerSurf = evalTopSurface(0, zOff, p, h, ang, isConvex);
+    const centerIdx = positions.length / 3;
+    positions.push(0, centerSurf.y, zOff);
+    meta.push(centerSurf.drop, 1.0);
+    const lastRingBase = (allRings.length - 1) * cols;
+    for (let i = 0; i < nSeg; i++) {
+      indices.push(lastRingBase + i, centerIdx, lastRingBase + i + 1);
+    }
+
+    const outerNormals = computeSmoothNormals(positions, indices);
+    // Fix shading crease along cutaway seam (zero X component on seam vertices)
+    if (cutaway) {
+      for (let r = 0; r < allRings.length; r++) {
+        for (const i of [0, nSeg]) {
+          const vi = (r * cols + i) * 3;
+          outerNormals[vi] = 0;
+          const l = Math.hypot(outerNormals[vi+1], outerNormals[vi+2]) || 1;
+          outerNormals[vi+1] /= l; outerNormals[vi+2] /= l;
+        }
+      }
+      outerNormals[centerIdx*3] = 0;
+      const cl = Math.hypot(outerNormals[centerIdx*3+1], outerNormals[centerIdx*3+2]) || 1;
+      outerNormals[centerIdx*3+1] /= cl; outerNormals[centerIdx*3+2] /= cl;
+    }
+
+    const outerMesh = buildMeshBuffers(positions, outerNormals, meta, indices);
+
+    // Watertight cutaway face extracted EXACTLY from allRings seam vertices (ZERO back-edge artifacts!)
+    let cutWallMesh = null;
+    const seamPts = [];
+    if (cutaway) {
+      // Back outer (i = nSeg, bottom -> top -> dish center)
+      for (let r = 0; r < allRings.length; r++) {
+        seamPts.push([allRings[r][nSeg][2], allRings[r][nSeg][1]]);
+      }
+      // Center
+      seamPts.push([zOff, centerSurf.y]);
+      // Front outer (i = 0, dish center -> top -> bottom)
+      for (let r = allRings.length - 1; r >= 0; r--) {
+        seamPts.push([allRings[r][0][2], allRings[r][0][1]]);
+      }
+
+      const inner = offsetProfileInward(seamPts, p.wallThick);
+      const cPos = [], cNorm = [], cMeta = [], cIdx = [];
+
+      // Solid cross-section cut face at EXACT x = 0.0 (normal +X)
+      for (let i = 0; i < seamPts.length - 1; i++) {
+        const o0 = seamPts[i], o1 = seamPts[i+1];
+        const n0 = inner[i], n1 = inner[i+1];
+        const b = cPos.length / 3;
+        cPos.push(0, o0[1], o0[0],  0, o1[1], o1[0],  0, n1[1], n1[0],  0, n0[1], n0[0]);
+        for (let k = 0; k < 4; k++) { cNorm.push(1, 0, 0); cMeta.push(0, 0); }
+        cIdx.push(b, b+1, b+2, b, b+2, b+3);
+      }
+
+      // Inner cavity strip (extruded inside to -inDepth)
+      const iStart = cPos.length / 3;
+      const inDepth = p.baseW * 0.44;
+      for (let i = 0; i < inner.length; i++) {
+        cPos.push(0, inner[i][1], inner[i][0],  -inDepth, inner[i][1], inner[i][0]);
+        const prev = inner[Math.max(0, i-1)];
+        const next = inner[Math.min(inner.length-1, i+1)];
+        const dz = next[0] - prev[0], dy = next[1] - prev[1];
+        const tl = Math.hypot(dz, dy) || 1;
+        // Normal facing inward into cavity
+        cNorm.push(0, -dz/tl, dy/tl,  0, -dz/tl, dy/tl);
+        cMeta.push(0, 0, 0, 0);
+      }
+      for (let i = 0; i < inner.length - 1; i++) {
+        const a = iStart + i * 2;
+        cIdx.push(a, a+2, a+1, a+1, a+2, a+3);
+      }
+
+      cutWallMesh = buildMeshBuffers(cPos, cNorm, cMeta, cIdx);
+    }
+
+    // Build Distorted 3D Grid Line Buffers clipped cleanly to rounded top face
+    const gridPos = [], gridDir = [], gridDepth = [];
+    const nLines = 11;
+    const subSegs = 28;
+    const gridHalfW = halfTW * 0.99;
+    const gridHalfD = halfTD * 0.99;
+    const maxX = cutaway ? 0.0 : gridHalfW;
+
+    const pushGridSeg = (x0, z0, x1, z1) => {
+      // Clip segment cleanly inside rounded top face (and x<=0 when cutaway)
+      const s0 = evalTopSurface(x0, z0 + zOff, p, h, ang, isConvex);
+      const s1 = evalTopSurface(x1, z1 + zOff, p, h, ang, isConvex);
+      gridPos.push(x0, s0.y, z0 + zOff,  x1, s1.y, z1 + zOff);
+      gridDir.push(x0, z0,  x1, z1);
+      gridDepth.push(s0.drop, s1.drop);
+    };
+
+    // Constant-Z lines (running left->right)
+    for (let li = 0; li < nLines; li++) {
+      const z = -gridHalfD + (li / (nLines - 1)) * (gridHalfD * 2);
+      for (let si = 0; si < subSegs; si++) {
+        const x0 = -gridHalfW + (si / subSegs) * (gridHalfW + maxX);
+        const x1 = -gridHalfW + ((si + 1) / subSegs) * (gridHalfW + maxX);
+        const mx = (x0 + x1) * 0.5;
+        if (roundedRectSDF(mx, z, halfTW * 1.01, halfTD * 1.01, p.topRadius) <= 0.02) {
+          pushGridSeg(x0, z, x1, z);
+        }
+      }
+    }
+    // Constant-X lines (running back->front)
+    for (let li = 0; li < nLines; li++) {
+      const x = -gridHalfW + (li / (nLines - 1)) * (gridHalfW * 2);
+      if (cutaway && x > 0.01) continue;
+      for (let si = 0; si < subSegs; si++) {
+        const z0 = -gridHalfD + (si / subSegs) * (gridHalfD * 2);
+        const z1 = -gridHalfD + ((si + 1) / subSegs) * (gridHalfD * 2);
+        const mz = (z0 + z1) * 0.5;
+        if (roundedRectSDF(x, mz, halfTW * 1.01, halfTD * 1.01, p.topRadius) <= 0.02) {
+          pushGridSeg(x, z0, x, z1);
+        }
+      }
+    }
+
+    const gridBuf = {
+      vboPos: gl.createBuffer(),
+      vboDir: gl.createBuffer(),
+      vboDepth: gl.createBuffer(),
+      count: gridDepth.length
+    };
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.vboPos);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridPos), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.vboDir);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridDir), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.vboDepth);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridDepth), gl.STATIC_DRAW);
+
+    // Exact sagittal silhouette for overlay curves
+    const slice = sampleAxisSlice(p, rowIdx, isConvex, 'side');
+
+    return { outerMesh, cutWallMesh, gridBuf, slice };
+  }
+
+  function buildBoxMesh(w, h, d) {
+    const hw=w*0.5, hh=h*0.5, hd=d*0.5;
+    const verts = [
+      [-hw, hh,-hd,0,1,0],[hw, hh,-hd,0,1,0],[hw, hh, hd,0,1,0],[-hw, hh, hd,0,1,0],
+      [-hw,-hh, hd,0,-1,0],[hw,-hh, hd,0,-1,0],[hw,-hh,-hd,0,-1,0],[-hw,-hh,-hd,0,-1,0],
+      [-hw,-hh, hd,0,0,1],[hw,-hh, hd,0,0,1],[hw, hh, hd,0,0,1],[-hw, hh, hd,0,0,1],
+      [hw,-hh,-hd,0,0,-1],[-hw,-hh,-hd,0,0,-1],[-hw, hh,-hd,0,0,-1],[hw, hh,-hd,0,0,-1],
+      [hw,-hh, hd,1,0,0],[hw,-hh,-hd,1,0,0],[hw, hh,-hd,1,0,0],[hw, hh, hd,1,0,0],
+      [-hw,-hh,-hd,-1,0,0],[-hw,-hh, hd,-1,0,0],[-hw, hh, hd,-1,0,0],[-hw, hh,-hd,-1,0,0]
+    ];
+    const pos=[], norm=[], meta=[], idx=[];
+    for (let f=0; f<6; f++) {
+      const b=f*4;
+      for (let v=0; v<4; v++) {
+        pos.push(verts[b+v][0],verts[b+v][1],verts[b+v][2]);
+        norm.push(verts[b+v][3],verts[b+v][4],verts[b+v][5]);
+        meta.push(0,0);
+      }
+      idx.push(b,b+1,b+2,b,b+2,b+3);
+    }
+    return buildMeshBuffers(pos, norm, meta, idx);
+  }
+
+  const plateUnit = buildBoxMesh(1, 1, 1);
+  const meshCache = new Map();
+
+  function getCachedCap(profile, rowIdx, isConvex, cutaway) {
+    const key = `${profile.id}_${rowIdx}_${isConvex?1:0}_${cutaway?1:0}`;
+    if (!meshCache.has(key)) meshCache.set(key, buildKeycapMesh(profile, rowIdx, isConvex, cutaway));
+    return meshCache.get(key);
+  }
+
+  function drawSurfMesh(mesh, modelMat, viewMat, projMat, color, alpha, shininess, spec, eye, emissive, topoOn) {
+    gl.useProgram(progSurf);
+    gl.enableVertexAttribArray(sLoc.aPos);
+    gl.enableVertexAttribArray(sLoc.aNorm);
+    gl.enableVertexAttribArray(sLoc.aMeta);
+
+    gl.uniformMatrix4fv(sLoc.uModel, false, modelMat);
+    gl.uniformMatrix4fv(sLoc.uView, false, viewMat);
+    gl.uniformMatrix4fv(sLoc.uProj, false, projMat);
+    gl.uniformMatrix3fv(sLoc.uNormMat, false, M4.normalMat3(modelMat));
+    gl.uniform3fv(sLoc.uColor, color);
+    gl.uniform1f(sLoc.uAlpha, alpha);
+    gl.uniform1f(sLoc.uShininess, shininess);
+    gl.uniform1f(sLoc.uSpec, spec);
+    gl.uniform3fv(sLoc.uEye, eye);
+    gl.uniform1f(sLoc.uEmissive, emissive);
+    gl.uniform1f(sLoc.uTopoOn, topoOn ? 1.0 : 0.0);
+    gl.uniform1f(sLoc.uMaxTopo, GLOBAL_MAX_DISH);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vboPos);
+    gl.vertexAttribPointer(sLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vboNorm);
+    gl.vertexAttribPointer(sLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vboMeta);
+    gl.vertexAttribPointer(sLoc.aMeta, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function drawGridOverlay(gridBuf, modelMat, viewMat, projMat, alpha) {
+    if (!gridBuf || gridBuf.count === 0) return;
+    gl.useProgram(progGrid);
+    gl.disableVertexAttribArray(sLoc.aNorm);
+    gl.disableVertexAttribArray(sLoc.aMeta);
+    gl.enableVertexAttribArray(gLoc.aPos);
+    gl.enableVertexAttribArray(gLoc.aDir);
+    gl.enableVertexAttribArray(gLoc.aDepth);
+
+    gl.uniformMatrix4fv(gLoc.uModel, false, modelMat);
+    gl.uniformMatrix4fv(gLoc.uView, false, viewMat);
+    gl.uniformMatrix4fv(gLoc.uProj, false, projMat);
+    gl.uniform1f(gLoc.uWarp, state.gridWarp);
+    gl.uniform1f(gLoc.uMaxTopo, GLOBAL_MAX_DISH);
+    gl.uniform1f(gLoc.uAlpha, alpha);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.vboPos);
+    gl.vertexAttribPointer(gLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.vboDir);
+    gl.vertexAttribPointer(gLoc.aDir, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.vboDepth);
+    gl.vertexAttribPointer(gLoc.aDepth, 1, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, gridBuf.count);
+  }
+
+  // =========================================================================
+  // 6. RESIZE & CAMERA
+  // =========================================================================
+  let viewW = 1, viewH = 1, dpr = 1;
+  const vpEl = document.querySelector('.viewport');
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = vpEl.clientWidth || 1;
+    viewH = vpEl.clientHeight || 1;
+    glCanvas.width = Math.round(viewW * dpr);
+    glCanvas.height = Math.round(viewH * dpr);
+    hudCanvas.width = Math.round(viewW * dpr);
+    hudCanvas.height = Math.round(viewH * dpr);
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  }
+  new ResizeObserver(resize).observe(vpEl);
+  resize();
+
+  function applyCameraPreset(preset, skipOrthoAuto = false) {
+    state.activeCam = preset;
+    const isSingle = state.mode === 'single';
+    const isOverlay = state.mode === 'overlay';
+    const selCount = getSelectedProfiles().length;
+    const spreadDist = isSingle
+      ? Math.max(58, selCount * 22 + 24)
+      : isOverlay ? 162 : Math.max(165, 138 + selCount * 16);
+
+    if (preset === 'hero') {
+      state.targetCam = { yaw: 0.72, pitch: 0.36, dist: spreadDist, tx: 0, ty: isSingle ? 8 : 9, tz: 0 };
+      if (!skipOrthoAuto) state.ortho = false;
+    } else if (preset === 'side') {
+      state.targetCam = { yaw: Math.PI * 0.5, pitch: 0.02, dist: spreadDist * 0.96, tx: 0, ty: isSingle ? 8 : 9, tz: 0 };
+      if (!skipOrthoAuto) state.ortho = true;
+    } else if (preset === 'front') {
+      state.targetCam = { yaw: 0.0, pitch: 0.06, dist: spreadDist * 0.98, tx: 0, ty: isSingle ? 8 : 10, tz: 0 };
+      if (!skipOrthoAuto) state.ortho = true;
+    } else if (preset === 'top') {
+      state.targetCam = { yaw: 0.0, pitch: Math.PI * 0.485, dist: spreadDist * 1.0, tx: 0, ty: 8, tz: 0 };
+      if (!skipOrthoAuto) state.ortho = true;
+    }
+    syncButtons();
+  }
+
+  function project(wp, viewMat, projMat) {
+    const vc = M4.transformVec4(viewMat, [wp[0], wp[1], wp[2], 1]);
+    const cc = M4.transformVec4(projMat, vc);
+    if (Math.abs(cc[3]) < 1e-5) return null;
+    return [(cc[0]/cc[3]*0.5+0.5)*viewW, (-cc[1]/cc[3]*0.5+0.5)*viewH, cc[2]/cc[3]];
+  }
+
+  // =========================================================================
+  // 7. DUAL SIDE-BY-SIDE CROSS-SECTION RENDERER (Side + Front CAD Blueprint)
+  // =========================================================================
+  function renderSplitCrossSections(selected) {
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    const r = state.focusRow;
+    const isConvex = state.convexSpace && r === 5;
+    const tiltRad = state.splitUseTilt ? (state.tiltDeg * Math.PI / 180) : 0;
+
+    // Two crisp equal panels side by side
+    const padX = 22, gap = 18, topPad = 62, botPad = 56;
+    const pw = Math.max(120, (viewW - padX * 2 - gap) * 0.5);
+    const ph = Math.max(140, viewH - topPad - botPad);
+
+    const panels = [
+      { x0: padX, y0: topPad, w: pw, h: ph, axis: 'side',  title: 'SIDE CROSS-SECTION (Sagittal · x = 0)', axisLabel: '← Back (-Z)      Front (+Z) →' },
+      { x0: padX + pw + gap, y0: topPad, w: pw, h: ph, axis: 'front', title: 'FRONT CROSS-SECTION (Coronal · z = center)', axisLabel: '← Left (-X)      Right (+X) →' }
+    ];
+
+    // Identical 1:1 mm scale across BOTH panels!
+    const maxH = Math.max(17.5, ...selected.map(p => p.heights[r] + 2.2));
+    const maxCols = state.splitOverlay ? 1 : selected.length;
+    const spanMM = state.splitOverlay ? 24 : Math.max(24, maxCols * 22);
+    const pxPerMM = Math.min((pw - 64) / spanMM, (ph - 84) / (maxH + 3.5));
+
+    const drawArrowV = (x, yTop, yBot, label, col) => {
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 3, yTop + 4); ctx.lineTo(x, yTop); ctx.lineTo(x + 3, yTop + 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 3, yBot - 4); ctx.lineTo(x, yBot); ctx.lineTo(x + 3, yBot - 4); ctx.stroke();
+      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + 5, (yTop + yBot) * 0.5);
+      ctx.restore();
+    };
+
+    const drawArrowH = (xL, xR, y, label, col) => {
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.moveTo(xL, y); ctx.lineTo(xR, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xL + 4, y - 3); ctx.lineTo(xL, y); ctx.lineTo(xL + 4, y + 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xR - 4, y - 3); ctx.lineTo(xR, y); ctx.lineTo(xR - 4, y + 3); ctx.stroke();
+      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(label, (xL + xR) * 0.5, y - 4);
+      ctx.restore();
+    };
+
+    panels.forEach(panel => {
+      ctx.save();
+      // Card background
+      ctx.fillStyle = 'rgba(13, 16, 23, 0.72)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, panel.x0, panel.y0, panel.w, panel.h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Clip interior
+      roundRect(ctx, panel.x0 + 1, panel.y0 + 1, panel.w - 2, panel.h - 2, 11);
+      ctx.clip();
+
+      const originX = panel.x0 + panel.w * 0.5;
+      const originY = panel.y0 + panel.h - 46;
+
+      // Crisp 1 mm minor / 5 mm major blueprint grid
+      const mmLeft = Math.floor(-panel.w * 0.5 / pxPerMM) - 1;
+      const mmRight = Math.ceil(panel.w * 0.5 / pxPerMM) + 1;
+      const mmTop = Math.ceil((originY - panel.y0) / pxPerMM) + 1;
+      ctx.font = '500 9px ui-monospace, SFMono-Regular, monospace';
+
+      for (let x = mmLeft; x <= mmRight; x++) {
+        const sx = originX + x * pxPerMM;
+        const maj = x % 5 === 0;
+        ctx.strokeStyle = x === 0 ? 'rgba(103,176,255,0.28)' : (maj ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.025)');
+        ctx.lineWidth = maj ? 1 : 0.75;
+        ctx.beginPath(); ctx.moveTo(sx, panel.y0 + 30); ctx.lineTo(sx, panel.y0 + panel.h - 22); ctx.stroke();
+        if (maj && Math.abs(x) <= 25 && state.splitOverlay) {
+          ctx.fillStyle = 'rgba(170,182,205,0.5)';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${x}`, sx, originY + 13);
+        }
+      }
+      for (let y = -1; y <= mmTop; y++) {
+        const sy = originY - y * pxPerMM;
+        const maj = y % 5 === 0;
+        ctx.strokeStyle = y === 0 ? 'rgba(255,255,255,0.38)' : (maj ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.025)');
+        ctx.lineWidth = y === 0 ? 1.5 : (maj ? 1 : 0.75);
+        ctx.beginPath(); ctx.moveTo(panel.x0 + 8, sy); ctx.lineTo(panel.x0 + panel.w - 8, sy); ctx.stroke();
+        if (maj && y >= 0 && y <= 20) {
+          ctx.fillStyle = 'rgba(180,192,216,0.58)';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${y}mm`, panel.x0 + 12, sy - 3);
+        }
+      }
+
+      // Draw each selected keycap cross-section
+      const slotW = state.splitOverlay ? 0 : 21.5;
+      const toScreen = (u, y, colOffsetMM) => {
+        let su = u, sy = y;
+        if (panel.axis === 'side' && tiltRad !== 0) {
+          // Rotate forward toward +Z (right) matching board typing angle
+          const c = Math.cos(tiltRad), s = Math.sin(tiltRad);
+          su = u * c + y * s;
+          sy = -u * s + y * c;
+        }
+        return [originX + (colOffsetMM + su) * pxPerMM, originY - sy * pxPerMM];
+      };
+
+      selected.forEach((p, idx) => {
+        const colMM = state.splitOverlay ? 0 : (idx - (selected.length - 1) * 0.5) * slotW;
+        const { outer, inner } = sampleAxisSlice(p, r, isConvex, panel.axis);
+
+        // Build closed PBT wall polygon: outer forward + inner backward
+        ctx.beginPath();
+        outer.forEach(([u, y], k) => {
+          const [sx, sy] = toScreen(u, y, colMM);
+          if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        });
+        for (let k = inner.length - 1; k >= 0; k--) {
+          const [sx, sy] = toScreen(inner[k][0], inner[k][1], colMM);
+          ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+
+        // Translucent fill for overlaid mode, crisp richer fill when spread side-by-side
+        ctx.fillStyle = hexToRgba(p.hex, state.splitOverlay ? (idx === 0 ? 0.34 : 0.16) : 0.32);
+        ctx.fill();
+
+        // Outer & inner crisp silhouette strokes
+        ctx.strokeStyle = p.hex;
+        ctx.lineWidth = idx === 0 ? 2.4 : 1.7;
+        ctx.beginPath();
+        outer.forEach(([u, y], k) => {
+          const [sx, sy] = toScreen(u, y, colMM);
+          if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = hexToRgba(p.hex, 0.58);
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        inner.forEach(([u, y], k) => {
+          const [sx, sy] = toScreen(u, y, colMM);
+          if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+
+        // Labels for spread mode OR primary profile calipers for overlay mode
+        if (!state.splitOverlay) {
+          const [lx, ly] = toScreen(0, p.heights[r] + 1.2, colMM);
+          ctx.fillStyle = p.hex;
+          ctx.font = '650 10.5px -apple-system, Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.name, lx, ly - 6);
+          ctx.fillStyle = 'rgba(220,226,240,0.72)';
+          ctx.font = '500 9px ui-monospace, SFMono-Regular, monospace';
+          ctx.fillText(`${p.heights[r].toFixed(1)}mm · ${p.dishDepth.toFixed(2)}d`, lx, ly + 5);
+        } else if (idx === 0) {
+          // Draw crisp live dimension calipers for primary (first selected) profile!
+          const h = p.heights[r];
+          const centerY = isConvex ? (h + 1.45) : (h - p.dishDepth);
+          if (panel.axis === 'side') {
+            const [ax, ayTop] = toScreen(p.baseD * 0.5 + 1.3, h, 0);
+            const [, ayBot] = toScreen(p.baseD * 0.5 + 1.3, 0, 0);
+            drawArrowV(ax, ayTop, ayBot, `${h.toFixed(1)}mm`, p.hex);
+
+            if (!isConvex) {
+              const [dx, dyRim] = toScreen(p.topZOff, h, 0);
+              const [, dyDish] = toScreen(p.topZOff, centerY, 0);
+              ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+              ctx.setLineDash([2, 2]);
+              ctx.beginPath(); ctx.moveTo(dx - 24, dyRim); ctx.lineTo(dx + 24, dyRim); ctx.stroke();
+              ctx.setLineDash([]);
+              drawArrowV(dx + 4, dyRim, dyDish, `${p.dishDepth.toFixed(2)} dish`, '#ffffff');
+            }
+          } else {
+            const [lx, ly] = toScreen(-p.topW * 0.5, h + 1.1, 0);
+            const [rx] = toScreen(p.topW * 0.5, h + 1.1, 0);
+            drawArrowH(lx, rx, ly, `${p.topW.toFixed(1)} mm top`, p.hex);
+
+            const [blx, bly] = toScreen(-p.baseW * 0.5, -0.8, 0);
+            const [brx] = toScreen(p.baseW * 0.5, -0.8, 0);
+            drawArrowH(blx, brx, bly + 24, `${p.baseW.toFixed(1)} mm base`, 'rgba(220,228,242,0.7)');
+          }
+        }
+      });
+
+      // Header bar inside each panel
+      ctx.fillStyle = 'rgba(13, 16, 23, 0.88)';
+      ctx.fillRect(panel.x0, panel.y0, panel.w, 30);
+      ctx.fillStyle = '#eef2fa';
+      ctx.font = '650 11px -apple-system, Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(panel.title, panel.x0 + 12, panel.y0 + 15);
+      ctx.fillStyle = '#67b0ff';
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'right';
+      const tiltTag = panel.axis === 'side' && state.splitUseTilt ? ` · Tilt ${state.tiltDeg.toFixed(1)}°` : '';
+      ctx.fillText(`${ROW_LABELS[r]} Row${tiltTag}`, panel.x0 + panel.w - 12, panel.y0 + 15);
+
+      // Axis direction footer
+      ctx.fillStyle = 'rgba(190,200,220,0.62)';
+      ctx.font = '500 9.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(panel.axisLabel, panel.x0 + panel.w * 0.5, panel.y0 + panel.h - 11);
+
+      // Crosshair readout when hovering inside panel
+      if (state.mouseX >= panel.x0 && state.mouseX <= panel.x0 + panel.w &&
+          state.mouseY >= panel.y0 + 30 && state.mouseY <= panel.y0 + panel.h - 22) {
+        const mxMM = (state.mouseX - originX) / pxPerMM;
+        const myMM = (originY - state.mouseY) / pxPerMM;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(state.mouseX, panel.y0 + 30); ctx.lineTo(state.mouseX, panel.y0 + panel.h - 22); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(panel.x0 + 6, state.mouseY); ctx.lineTo(panel.x0 + panel.w - 6, state.mouseY); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(12,15,22,0.88)';
+        roundRect(ctx, state.mouseX + 8, state.mouseY - 22, 92, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = '#eef2fa';
+        ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${panel.axis==='side'?'z':'x'}:${mxMM.toFixed(1)} y:${myMM.toFixed(1)}`, state.mouseX + 13, state.mouseY - 12.5);
+      }
+
+      ctx.restore();
+    });
+
+    // Shared mini legend strip above bottom bar
+    if (state.splitOverlay) {
+      let lx = padX;
+      const ly = viewH - 38;
+      ctx.save();
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
+      selected.forEach((p, idx) => {
+        const text = `${p.name} (${p.heights[r].toFixed(1)}H / ${p.dishDepth.toFixed(2)}D / ${p.topW.toFixed(1)}W / ${p.wallThick.toFixed(1)}t)`;
+        const tw = ctx.measureText(text).width + 22;
+        if (lx + tw > viewW - 140) return;
+        ctx.fillStyle = 'rgba(14,17,24,0.82)';
+        ctx.strokeStyle = idx === 0 ? p.hex : 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1;
+        roundRect(ctx, lx, ly, tw, 21, 5);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = p.hex;
+        ctx.fillRect(lx + 6, ly + 6.5, 8, 8);
+        ctx.fillStyle = '#e7ecf5';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, lx + 18, ly + 10.8);
+        lx += tw + 6;
+      });
+      ctx.restore();
+    }
+  }
+
+  function hexToRgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+  }
+
+  // =========================================================================
+  // 8. MAIN RENDER LOOP
+  // =========================================================================
+  function getColumnSpacing(count) {
+    if (state.mode === 'single') return 26.5;
+    if (count <= 1) return 0;
+    return count <= 3 ? 34 : (count === 4 ? 30 : 27);
+  }
+
+  function frame() {
+    const selected = getSelectedProfiles();
+    if (state.mode === 'split') {
+      renderSplitCrossSections(selected);
+      requestAnimationFrame(frame);
+      return;
+    }
+
+    const k = state.dragging ? 0.45 : 0.14;
+    state.cam.yaw   += (state.targetCam.yaw   - state.cam.yaw) * k;
+    state.cam.pitch += (state.targetCam.pitch - state.cam.pitch) * k;
+    state.cam.dist  += (state.targetCam.dist  - state.cam.dist) * k;
+    state.cam.tx    += (state.targetCam.tx    - state.cam.tx) * k;
+    state.cam.ty    += (state.targetCam.ty    - state.cam.ty) * k;
+    state.cam.tz    += (state.targetCam.tz    - state.cam.tz) * k;
+
+    const cp = Math.cos(state.cam.pitch);
+    const eye = [
+      state.cam.tx + state.cam.dist * cp * Math.sin(state.cam.yaw),
+      state.cam.ty + state.cam.dist * Math.sin(state.cam.pitch),
+      state.cam.tz + state.cam.dist * cp * Math.cos(state.cam.yaw)
+    ];
+
+    const aspect = viewW / viewH;
+    const viewMat = M4.lookAt(eye, [state.cam.tx, state.cam.ty, state.cam.tz], [0, 1, 0]);
+    const orthoHalfH = state.cam.dist * 0.34;
+    const projMat = state.ortho
+      ? M4.ortho(-orthoHalfH*aspect, orthoHalfH*aspect, -orthoHalfH, orthoHalfH, 1, 900)
+      : M4.perspective(38 * Math.PI / 180, aspect, 2, 900);
+
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const tiltRad = state.tiltDeg * Math.PI / 180;
+    const boardTiltMat = state.mode === 'single' ? M4.identity() : M4.rotX(tiltRad);
+    const spacing = getColumnSpacing(selected.length);
+    const totalW = state.mode === 'overlay' ? 0 : (selected.length - 1) * spacing;
+
+    // Deck plate
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    if (state.mode !== 'single') {
+      const plateW = state.mode === 'overlay' ? 28 : totalW + 30;
+      const plateD = ROW_PITCH * 6 + 6;
+      const plateModel = M4.mul(boardTiltMat, M4.mul(M4.translate(0, -1.75, 0), M4.scale(plateW, 3.5, plateD)));
+      drawSurfMesh(plateUnit, plateModel, viewMat, projMat, [0.16, 0.18, 0.23], 1.0, 42, 0.32, eye, 0, false);
+      const stripL = M4.mul(boardTiltMat, M4.mul(M4.translate(-plateW*0.5 + 0.4, -0.35, 0), M4.scale(0.8, 0.7, plateD)));
+      drawSurfMesh(plateUnit, stripL, viewMat, projMat, [0.24, 0.27, 0.34], 1.0, 30, 0.25, eye, 0, false);
+    } else {
+      const baseW = Math.max(30, totalW + 32);
+      const plateModel = M4.mul(M4.translate(0, -1.4, 0), M4.scale(baseW, 2.8, 30));
+      drawSurfMesh(plateUnit, plateModel, viewMat, projMat, [0.16, 0.18, 0.23], 1.0, 40, 0.3, eye, 0, false);
+    }
+
+    const drawCapEntry = (p, colX, alpha) => {
+      const rowsToDraw = state.mode === 'single' ? [state.focusRow] : [0,1,2,3,4,5];
+      for (const r of rowsToDraw) {
+        const isConvex = state.convexSpace && r === 5;
+        const z = state.mode === 'single' ? 0 : (r - 2.5) * ROW_PITCH;
+        const modelMat = M4.mul(boardTiltMat, M4.translate(colX, 0, z));
+        const cap = getCachedCap(p, r, isConvex, state.cutaway);
+
+        const isRowHi = r === state.focusRow && state.mode !== 'single';
+        const tint = isRowHi
+          ? [Math.min(1, p.color[0]*1.08 + 0.04), Math.min(1, p.color[1]*1.08 + 0.04), Math.min(1, p.color[2]*1.08 + 0.04)]
+          : p.color;
+        const em = isRowHi ? 0.06 : 0.0;
+
+        drawSurfMesh(cap.outerMesh, modelMat, viewMat, projMat, tint, alpha, p.shininess, p.spec, eye, em, state.showTopo);
+
+        if (state.cutaway && cap.cutWallMesh) {
+          const cutCol = [
+            Math.min(1, tint[0]*0.8 + 0.26),
+            Math.min(1, tint[1]*0.8 + 0.26),
+            Math.min(1, tint[2]*0.8 + 0.26)
+          ];
+          drawSurfMesh(cap.cutWallMesh, modelMat, viewMat, projMat, cutCol, alpha, 14, 0.1, eye, 0.24, false);
+        }
+
+        if (state.showGrid && alpha > 0.5) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          drawGridOverlay(cap.gridBuf, modelMat, viewMat, projMat, 0.88);
+          if (alpha >= 1.0) gl.disable(gl.BLEND);
+        }
+      }
+    };
+
+    if (state.mode === 'overlay' && selected.length > 1) {
+      drawCapEntry(selected[0], 0, 1.0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      for (let i = 1; i < selected.length; i++) drawCapEntry(selected[i], 0, 0.34);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    } else {
+      selected.forEach((p, idx) => {
+        const colX = (idx - (selected.length - 1) * 0.5) * spacing;
+        drawCapEntry(p, colX, 1.0);
+      });
+    }
+
+    drawHUD(selected, boardTiltMat, viewMat, projMat, spacing);
+    requestAnimationFrame(frame);
+  }
+
+  function drawHUD(selected, boardTiltMat, viewMat, projMat, spacing) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    // Millimeter reference ticks in Side or Front Ortho views
+    if (state.showGuides && (state.activeCam === 'side' || state.activeCam === 'front')) {
+      const heights = [0, 5, 10, 12.6, 15, 16.5];
+      ctx.save();
+      ctx.font = '500 10px ui-monospace, SFMono-Regular, monospace';
+      for (const h of heights) {
+        const pt = project([0, h, 0], viewMat, projMat);
+        if (!pt) continue;
+        const y = pt[1];
+        const isKsaRef = Math.abs(h - 12.6) < 0.05 || Math.abs(h - 16.5) < 0.05;
+        ctx.strokeStyle = h === 0 ? 'rgba(255,255,255,0.22)' : (isKsaRef ? 'rgba(103,176,255,0.38)' : 'rgba(255,255,255,0.08)');
+        ctx.lineWidth = h === 0 ? 1.2 : 1;
+        ctx.setLineDash(h === 0 ? [] : [4, 4]);
+        ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(viewW - 16, y); ctx.stroke();
+        ctx.fillStyle = isKsaRef ? '#8cc4ff' : 'rgba(210,218,235,0.58)';
+        ctx.textAlign = 'left';
+        ctx.fillText(h === 0 ? '0 mm plate' : `${h.toFixed(1).replace(/\.0$/,'')} mm`, 20, y - 4);
+      }
+      ctx.restore();
+    }
+
+    // Centerline silhouette contours in Overlay mode
+    if (state.mode === 'overlay' || (state.cutaway && state.showGuides)) {
+      const rows = state.mode === 'single' ? [state.focusRow] : [0,1,2,3,4,5];
+      ctx.save();
+      selected.forEach((p, idx) => {
+        const colX = state.mode === 'overlay' ? 0 : (idx - (selected.length - 1) * 0.5) * spacing;
+        ctx.strokeStyle = p.hex;
+        ctx.lineWidth = idx === 0 ? 2.1 : 1.7;
+        ctx.globalAlpha = state.mode === 'overlay' ? 0.92 : 0.78;
+        for (const r of rows) {
+          const isConvex = state.convexSpace && r === 5;
+          const zRow = state.mode === 'single' ? 0 : (r - 2.5) * ROW_PITCH;
+          const cap = getCachedCap(p, r, isConvex, state.cutaway);
+          ctx.beginPath();
+          let started = false;
+          for (const [sz, sy] of cap.slice.outer) {
+            const world = M4.transformVec4(boardTiltMat, [colX + 0.05, sy, zRow + sz, 1]);
+            const pt = project(world, viewMat, projMat);
+            if (!pt) continue;
+            if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; }
+            else ctx.lineTo(pt[0], pt[1]);
+          }
+          ctx.stroke();
+        }
+      });
+      ctx.restore();
+    }
+
+    // Profile name tags
+    if (state.mode !== 'overlay') {
+      ctx.save();
+      selected.forEach((p, idx) => {
+        const colX = (idx - (selected.length - 1) * 0.5) * spacing;
+        const labelWorld = state.mode === 'single'
+          ? [colX, p.heights[state.focusRow] + 5.2, 0]
+          : M4.transformVec4(boardTiltMat, [colX, p.heights[0] + 5.5, -2.5 * ROW_PITCH - 2, 1]);
+        const pt = project(labelWorld, viewMat, projMat);
+        if (!pt) return;
+
+        const text = state.showTopo
+          ? `${p.name} · ${p.dishDepth.toFixed(2)}mm`
+          : (state.mode === 'single' ? `${p.name} · ${p.heights[state.focusRow].toFixed(1)}mm` : p.name);
+        ctx.font = '650 11px -apple-system, Inter, sans-serif';
+        const tw = ctx.measureText(text).width;
+        const px = pt[0] - tw * 0.5 - 7;
+        const py = pt[1] - 10;
+
+        ctx.fillStyle = 'rgba(13, 16, 23, 0.80)';
+        ctx.strokeStyle = p.hex;
+        ctx.lineWidth = 1.25;
+        roundRect(ctx, px, py, tw + 14, 20, 6);
+        ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#f2f5fb';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, pt[0], py + 10.2);
+      });
+      ctx.restore();
+    }
+
+    // Row labels
+    if (state.mode !== 'single' && state.showGuides && selected.length > 0) {
+      const colX = state.mode === 'overlay' ? -13.5 : (-(selected.length - 1) * 0.5) * spacing - 14.5;
+      ctx.save();
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let r = 0; r < 6; r++) {
+        const w = M4.transformVec4(boardTiltMat, [colX, 0.5, (r - 2.5) * ROW_PITCH, 1]);
+        const pt = project(w, viewMat, projMat);
+        if (!pt) continue;
+        ctx.fillStyle = r === state.focusRow ? '#67b0ff' : 'rgba(200,208,224,0.52)';
+        ctx.fillText(ROW_LABELS[r], pt[0], pt[1]);
+      }
+      ctx.restore();
+    }
+
+    // Topographical depth scale legend when Topo Depth is ON
+    if (state.showTopo) {
+      const bx = 14, by = viewH - 78, bw = 166, bh = 30;
+      ctx.save();
+      ctx.fillStyle = 'rgba(14, 17, 24, 0.82)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, bx, by, bw, bh + 16, 8);
+      ctx.fill(); ctx.stroke();
+
+      const grad = ctx.createLinearGradient(bx + 10, 0, bx + bw - 10, 0);
+      grad.addColorStop(0.0,  'rgb(242,224,173)');
+      grad.addColorStop(0.25, 'rgb(82,209,184)');
+      grad.addColorStop(0.52, 'rgb(46,143,224)');
+      grad.addColorStop(0.78, 'rgb(92,61,184)');
+      grad.addColorStop(1.0,  'rgb(184,41,148)');
+      ctx.fillStyle = grad;
+      roundRect(ctx, bx + 10, by + 18, bw - 20, 8, 4);
+      ctx.fill();
+
+      ctx.fillStyle = '#dfe5f2';
+      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('TOPO DEPTH (0.2mm contours)', bx + 10, by + 12);
+      ctx.fillStyle = 'rgba(210,218,236,0.75)';
+      ctx.font = '500 9px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillText('0.0 rim', bx + 10, by + 37);
+      ctx.textAlign = 'center';
+      ctx.fillText('−0.95', bx + bw * 0.5, by + 37);
+      ctx.textAlign = 'right';
+      ctx.fillText('−1.9 mm', bx + bw - 10, by + 37);
+      ctx.restore();
+    }
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x+r, y);
+    c.arcTo(x+w, y, x+w, y+h, r);
+    c.arcTo(x+w, y+h, x, y+h, r);
+    c.arcTo(x, y+h, x, y, r);
+    c.arcTo(x, y, x+w, y, r);
+    c.closePath();
+  }
+
+  // =========================================================================
+  // 9. POINTER CONTROLS
+  // =========================================================================
+  glCanvas.addEventListener('pointerdown', (e) => {
+    if (state.mode === 'split') return;
+    state.dragging = true;
+    state.panning = e.shiftKey || e.button === 2;
+    state.lastX = e.clientX;
+    state.lastY = e.clientY;
+    glCanvas.setPointerCapture(e.pointerId);
+  });
+
+  glCanvas.addEventListener('pointermove', (e) => {
+    const rect = glCanvas.getBoundingClientRect();
+    state.mouseX = e.clientX - rect.left;
+    state.mouseY = e.clientY - rect.top;
+    if (!state.dragging || state.mode === 'split') return;
+    const dx = e.clientX - state.lastX, dy = e.clientY - state.lastY;
+    state.lastX = e.clientX; state.lastY = e.clientY;
+
+    if (state.panning) {
+      const s = state.cam.dist * 0.0014;
+      state.targetCam.tx -= dx * s * Math.cos(state.cam.yaw);
+      state.targetCam.tz += dx * s * Math.sin(state.cam.yaw);
+      state.targetCam.ty += dy * s;
+    } else {
+      state.targetCam.yaw -= dx * 0.0075;
+      state.targetCam.pitch = Math.max(-0.18, Math.min(Math.PI * 0.49, state.targetCam.pitch + dy * 0.0065));
+      state.activeCam = 'custom';
+      syncButtons();
+    }
+  });
+
+  glCanvas.addEventListener('pointerleave', () => { state.mouseX = -1; state.mouseY = -1; });
+  glCanvas.addEventListener('pointerup', () => { state.dragging = false; });
+  glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  glCanvas.addEventListener('wheel', (e) => {
+    if (state.mode === 'split') return;
+    e.preventDefault();
+    state.targetCam.dist = Math.max(36, Math.min(440, state.targetCam.dist * (e.deltaY > 0 ? 1.09 : 0.915)));
+  }, { passive: false });
+
+  // =========================================================================
+  // 10. UI RENDERING & BINDINGS
+  // =========================================================================
+  const listEl = document.getElementById('profile-list');
+  const groups = [
+    { key: 'tall', title: 'Tall Sculpted (≥ 14 mm — Closest to KSA)' },
+    { key: 'mid',  title: 'Mid-Height Sculpted (10 – 13.9 mm)' },
+    { key: 'low',  title: 'Lower / Reference Spherical' }
+  ];
+
+  function renderProfileList() {
+    listEl.innerHTML = '';
+    for (const g of groups) {
+      const hdr = document.createElement('div');
+      hdr.className = 'group-label';
+      hdr.textContent = g.title;
+      listEl.appendChild(hdr);
+
+      PROFILES.filter(p => p.group === g.key).forEach(p => {
+        const selIdx = state.selectedIds.indexOf(p.id);
+        const isSel = selIdx !== -1;
+        const item = document.createElement('div');
+        item.className = 'profile-item' + (isSel ? ' selected' : '') + (selIdx === 0 ? ' primary' : '');
+        item.innerHTML = `
+          <div class="swatch" style="background:${p.hex};"></div>
+          <div class="p-info">
+            <div class="p-top">
+              <span class="p-name">${p.name}</span>
+              <span class="p-tag ${p.id === 'ksa' ? 'ref' : p.availClass}">${p.id === 'ksa' ? 'REF' : p.badge}</span>
+            </div>
+            <div class="p-sub">${p.maker} · ${p.sculptLabel}</div>
+          </div>
+          <div class="p-metrics">
+            ${Math.max(...p.heights).toFixed(1)}mm
+            <span>${p.dishDepth.toFixed(2)} dish</span>
+          </div>
+        `;
+        item.addEventListener('click', () => {
+          if (isSel) {
+            if (state.selectedIds.length > 1) state.selectedIds = state.selectedIds.filter(id => id !== p.id);
+          } else {
+            if (state.selectedIds.length >= 5) state.selectedIds.shift();
+            state.selectedIds.push(p.id);
+          }
+          renderProfileList();
+          renderSpecs();
+        });
+        listEl.appendChild(item);
+      });
+    }
+  }
+
+  function renderSpecs() {
+    const sel = getSelectedProfiles();
+    const r = state.focusRow;
+    const rowsHtml = sel.map(p => {
+      const effAng = p.angles[r] + state.tiltDeg;
+      return `
+        <tr>
+          <td style="color:${p.hex};">${p.name}</td>
+          <td>${p.heights[r].toFixed(1)}</td>
+          <td>${effAng >= 0 ? '+' : ''}${effAng.toFixed(1)}°</td>
+          <td>${p.dishDepth.toFixed(2)}</td>
+          <td>${p.topW.toFixed(1)}</td>
+          <td>${p.wallThick.toFixed(1)}</td>
+          <td style="font-family:var(--sans);font-size:9px;"><span class="p-tag ${p.availClass}">${p.badge}</span></td>
+        </tr>
+      `;
+    }).join('');
+
+    const notesHtml = sel.map(p => `
+      <div class="spec-note-row" style="border-left-color:${p.hex};">
+        <strong style="color:#eef1f7;">${p.name}</strong> <span style="color:#8590a8;">(${p.market})</span><br>${p.note}
+      </div>
+    `).join('');
+
+    document.getElementById('specs-body').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Profile</th><th>${ROW_LABELS[r]} H</th><th>Desk°</th><th>Dish</th><th>TopW</th><th>Wall</th><th>Market</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="spec-notes">${notesHtml}</div>
+      <div class="spec-disclaimer">
+        <strong>Market summary:</strong> On Amazon &amp; AliExpress, <strong>ASA</strong>, <strong>MDA</strong>, <strong>DSA</strong>, and clone/short <strong>SA</strong> dominate spherical listings (alongside uniform XDA/MOA). <strong>KSA</strong>, <strong>OSA</strong>, <strong>SAL</strong>, and <strong>MT3</strong> are mostly brand-direct (Keychron / Akko / Drop). <strong>KAT</strong>, <strong>MTNU</strong>, and <strong>DSS</strong> are mainly specialty-vendor sets.
+      </div>
+    `;
+  }
+
+  function syncButtons() {
+    document.querySelectorAll('#mode-buttons .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+    document.querySelectorAll('#cam-buttons .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === state.activeCam));
+    document.querySelectorAll('#row-buttons .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.row) === state.focusRow));
+
+    document.getElementById('btn-cutaway').classList.toggle('active', state.cutaway);
+    document.getElementById('btn-spacebar').classList.toggle('active', state.convexSpace);
+    document.getElementById('btn-topo').classList.toggle('active', state.showTopo);
+    document.getElementById('btn-grid').classList.toggle('active', state.showGrid);
+    document.getElementById('btn-guides').classList.toggle('active', state.showGuides);
+    document.getElementById('btn-ortho').classList.toggle('active', state.ortho);
+    document.getElementById('btn-specs').classList.toggle('active', state.specsOpen);
+    document.getElementById('specs-card').classList.toggle('open', state.specsOpen);
+    document.getElementById('warp-wrap').classList.toggle('show', state.showGrid);
+    document.getElementById('warp-val').textContent = `${Math.round(state.gridWarp * 100)}%`;
+
+    const isSplit = state.mode === 'split';
+    document.getElementById('split-controls').style.display = isSplit ? 'inline-flex' : 'none';
+    document.getElementById('cam-buttons').style.display = isSplit ? 'none' : 'inline-flex';
+    document.getElementById('btn-split-overlay').classList.toggle('active', state.splitOverlay);
+    document.getElementById('btn-split-tilt').classList.toggle('active', state.splitUseTilt);
+    document.getElementById('hint-chip').innerHTML = isSplit
+      ? 'Hover either cross-section for exact (mm) cursor readout · Switch rows on left'
+      : 'Drag: Orbit &nbsp;·&nbsp; Scroll: Zoom &nbsp;·&nbsp; Shift+Drag: Pan';
+
+    document.getElementById('row-val').textContent = ROW_NAMES[state.focusRow];
+    document.getElementById('angle-val').textContent = Math.abs(state.tiltDeg - 5.2) < 0.05
+      ? '5.2° (Q12 Max)' : `${state.tiltDeg.toFixed(1)}°`;
+  }
+
+  document.getElementById('mode-buttons').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    if (state.mode !== 'split') {
+      applyCameraPreset(state.mode === 'single' ? 'hero' : (state.mode === 'overlay' ? 'side' : (state.activeCam === 'custom' ? 'hero' : state.activeCam)));
+    }
+    syncButtons();
+  });
+
+  document.getElementById('cam-buttons').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-cam]');
+    if (!btn) return;
+    applyCameraPreset(btn.dataset.cam);
+  });
+
+  document.getElementById('row-buttons').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-row]');
+    if (!btn) return;
+    state.focusRow = Number(btn.dataset.row);
+    syncButtons(); renderSpecs();
+  });
+
+  document.getElementById('tilt-slider').addEventListener('input', (e) => {
+    state.tiltDeg = parseFloat(e.target.value);
+    syncButtons(); renderSpecs();
+  });
+
+  document.getElementById('warp-slider').addEventListener('input', (e) => {
+    state.gridWarp = parseFloat(e.target.value) / 100;
+    syncButtons();
+  });
+
+  document.getElementById('btn-cutaway').addEventListener('click', () => { state.cutaway = !state.cutaway; syncButtons(); });
+  document.getElementById('btn-spacebar').addEventListener('click', () => { state.convexSpace = !state.convexSpace; syncButtons(); });
+  document.getElementById('btn-topo').addEventListener('click', () => {
+    state.showTopo = !state.showTopo;
+    if (state.showTopo && state.mode !== 'split' && state.activeCam === 'hero') applyCameraPreset('top');
+    syncButtons();
+  });
+  document.getElementById('btn-grid').addEventListener('click', () => {
+    state.showGrid = !state.showGrid;
+    if (state.showGrid && state.mode !== 'split' && state.activeCam === 'hero') applyCameraPreset('top');
+    syncButtons();
+  });
+  document.getElementById('btn-guides').addEventListener('click', () => { state.showGuides = !state.showGuides; syncButtons(); });
+  document.getElementById('btn-ortho').addEventListener('click', () => { state.ortho = !state.ortho; syncButtons(); });
+  document.getElementById('btn-split-overlay').addEventListener('click', () => { state.splitOverlay = !state.splitOverlay; syncButtons(); });
+  document.getElementById('btn-split-tilt').addEventListener('click', () => { state.splitUseTilt = !state.splitUseTilt; syncButtons(); });
+  document.getElementById('btn-specs').addEventListener('click', () => { state.specsOpen = !state.specsOpen; syncButtons(); renderSpecs(); });
+
+  document.getElementById('btn-preset-tall').addEventListener('click', () => {
+    state.selectedIds = ['ksa', 'sa', 'mt3', 'sal']; renderProfileList(); renderSpecs();
+  });
+  document.getElementById('btn-preset-common').addEventListener('click', () => {
+    state.selectedIds = ['ksa', 'asa', 'mda', 'sa', 'dsa']; renderProfileList(); renderSpecs();
+  });
+  document.getElementById('btn-preset-keychron').addEventListener('click', () => {
+    state.selectedIds = ['ksa', 'osa', 'kat']; renderProfileList(); renderSpecs();
+  });
+  document.getElementById('btn-preset-reset').addEventListener('click', () => {
+    state.selectedIds = ['ksa', 'sa', 'mt3', 'osa'];
+    state.tiltDeg = 5.2; document.getElementById('tilt-slider').value = '5.2';
+    state.mode = 'side-by-side'; state.cutaway = false; state.showTopo = false; state.showGrid = false;
+    state.gridWarp = 0.45; document.getElementById('warp-slider').value = '45';
+    state.focusRow = 3;
+    applyCameraPreset('hero'); renderProfileList(); renderSpecs(); syncButtons();
+  });
+
+  document.getElementById('btn-menu').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+  glCanvas.addEventListener('pointerdown', () => document.getElementById('sidebar').classList.remove('open'));
+
+  renderProfileList();
+  renderSpecs();
+  syncButtons();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

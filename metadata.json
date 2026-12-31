@@ -1,0 +1,6 @@
+{
+  "name": "Keycap Profile Studio",
+  "description": "Interactive 3D and 2D CAD comparator for mechanical keyboard keycap profiles, dish geometry, and typing angles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
