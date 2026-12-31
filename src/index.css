@@ -59,6 +59,43 @@
   min-height: 32px;
 }
 
+/* Profile picker: spec table with a sticky header and a sticky first column */
+.studio-picker-table :is(th, td) {
+  padding-inline: 8px;
+  vertical-align: middle;
+}
+
+.studio-picker-table thead :is(th, td) {
+  padding-block: 4px;
+  background: var(--ix-surface-1);
+}
+
+.studio-picker-table thead tr:not(:last-child) > * {
+  border-bottom: 0;
+}
+
+.studio-picker-table .studio-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  padding-left: 24px;
+  background: var(--ix-surface-1);
+}
+
+.studio-picker-table tbody tr:is(:hover, [aria-selected="true"]) > .studio-sticky-col {
+  background: var(--ix-surface-2);
+}
+
+.studio-picker-table :is(.ix-input, .ix-select) {
+  min-height: 28px;
+  padding-inline: 6px;
+  font-size: var(--ix-fs-min);
+}
+
+.studio-picker-table .ix-input {
+  width: 60px;
+}
+
 .studio-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--ix-line-strong) transparent;

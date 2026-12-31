@@ -10,8 +10,6 @@ import {
   KeycapProfile,
   getProfilePeak,
   PROFILES,
-  SHAPE_FILTER_DEFAULTS,
-  ShapeFilter,
   ViewMode,
 } from './data/profiles';
 import { RenderState } from './engine/webglRenderer';
@@ -22,7 +20,6 @@ const DEFAULT_CONTOUR_OPACITY = 0.28;
 
 export default function App() {
   const [selectedIds, setSelectedIds] = useState<string[]>(DEFAULT_SELECTED);
-  const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
   const [mode, setMode] = useState<ViewMode>('side-by-side');
   const [tiltDeg, setTiltDeg] = useState<number>(DEFAULT_TILT);
   const [focusRow, setFocusRow] = useState<number>(3);
@@ -97,11 +94,6 @@ export default function App() {
     [activeCam]
   );
 
-  const handleShapeFilterChange = useCallback((nextFilter: ShapeFilter) => {
-    setShapeFilter(nextFilter);
-    setSelectedIds(SHAPE_FILTER_DEFAULTS[nextFilter]);
-  }, []);
-
   const handleToggleProfile = useCallback((id: string) => {
     setSelectedIds((prev) => {
       if (prev.includes(id)) {
@@ -134,7 +126,6 @@ export default function App() {
   }, []);
 
   const handleApplyPreset = useCallback((ids: string[]) => {
-    setShapeFilter('all');
     setSelectedIds(ids);
   }, []);
 
@@ -149,7 +140,6 @@ export default function App() {
   }, [focusRow]);
 
   const handleResetAll = useCallback(() => {
-    setShapeFilter('all');
     setSelectedIds(DEFAULT_SELECTED);
     setMode('side-by-side');
     setTiltDeg(DEFAULT_TILT);
@@ -332,9 +322,8 @@ export default function App() {
         open={modifyOpen}
         onClose={() => setModifyOpen(false)}
         focusRow={focusRow}
+        tiltDeg={tiltDeg}
         selectedIds={selectedIds}
-        shapeFilter={shapeFilter}
-        onShapeFilterChange={handleShapeFilterChange}
         onToggleProfile={handleToggleProfile}
       />
 

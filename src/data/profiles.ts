@@ -1,6 +1,5 @@
 export type DishType = 'spherical' | 'cylindrical' | 'flat';
 export type ProfileGroup = 'cylindrical' | 'tall' | 'mid' | 'uniform';
-export type ShapeFilter = 'all' | 'spherical' | 'cylindrical' | 'uniform';
 export type AvailabilityTier = 'Common' | 'Direct' | 'Specialty';
 export type ViewMode = 'side-by-side' | 'overlay' | 'single' | 'split';
 export type CameraPreset = 'hero' | 'side' | 'front' | 'top' | 'custom';
@@ -154,13 +153,6 @@ export const SPEC_COLUMNS: SpecColumnDef[] = [
   { id: 'sculpt', group: 'catalog', label: 'Row Sculpt', shortLabel: 'Sculpt', unit: 'rows', description: 'Dish shape and row sculpt pattern' },
 ];
 
-export const TAILORED_COLUMNS_BY_FILTER: Record<ShapeFilter, SpecColumnId[]> = {
-  all: ['rowH', 'topAngle', 'dishDepth'],
-  spherical: ['rowH', 'heightDiff', 'dishDepth'],
-  cylindrical: ['frontH', 'rearH', 'heightDiff', 'topAngle'],
-  uniform: ['rowH', 'sideAngle', 'dishDepth', 'topW'],
-};
-
 export const DEFAULT_TRANSPOSED_SPECS: SpecColumnId[] = [
   'peakH',
   'rowH',
@@ -178,13 +170,6 @@ export const DEFAULT_TRANSPOSED_SPECS: SpecColumnId[] = [
   'wallThick',
   'availability',
 ];
-
-export const SHAPE_FILTER_DEFAULTS: Record<ShapeFilter, string[]> = {
-  all: ['cherry', 'oem', 'sa', 'mt3'],
-  spherical: ['sa', 'mt3', 'ksa', 'asa'],
-  cylindrical: ['cherry', 'oem', 'dcs', 'cubic'],
-  uniform: ['dsa', 'xda', 'moa', 'kam'],
-};
 
 export const KEYBOARD_ANGLE_PRESETS: KeyboardAnglePreset[] = [
   { angle: -4.0, label: '−4°', boards: 'Negative ergonomic tray' },
