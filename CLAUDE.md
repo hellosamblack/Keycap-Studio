@@ -49,6 +49,16 @@ Read `researchFindings.md` before changing profile values. It has sourced figure
 - `getWallTop` supplies bevel dimensions to the renderer, metrics, mesh and sections.
 - `approximate: true` marks profiles with unconfirmed dimensions and shows a ≈ badge. Remove it when a profile is confirmed.
 
+## Live site (GitHub Pages)
+
+https://hellosamblack.github.io/Keycap-Studio/ is built from `main` by `.github/workflows/deploy-pages.yml`.
+
+- **Pushing to `main` is the only way to update the site.** A change that affects the app is finished when it is pushed and live, so offer to push once it is verified. Commits on other branches, or left unpushed, do not reach the site.
+- After pushing, check that the deploy run succeeded (`gh run list --workflow deploy-pages.yml`). A failed type check, test or build leaves the previous version live.
+- The site is served from `/Keycap-Studio/`, so `base: './'` in `vite.config.ts` must stay. In `src/`, import assets or prefix them with `import.meta.env.BASE_URL`: root-relative URLs like `/src/assets/...` work in dev but 404 on the site.
+- Everything in `public/` is published.
+- The Pages source must stay set to "GitHub Actions". Changing it needs the `hellosamblack` account; `JLControls` can push but is not a repo admin.
+
 ## Syncing to AI Studio
 
 This git repository is the source of truth. The old manual copy process (`.baseline/` and `AI_STUDIO_SYNC.md`) is retired; use git history to see what changed.
