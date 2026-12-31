@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Relative asset URLs, so the build works under /Keycap-Studio/ on GitHub Pages.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
